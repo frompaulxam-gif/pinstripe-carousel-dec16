@@ -53,6 +53,7 @@ function reviewThumb(x){
  b.onclick=()=>{$('results').close();jump(x.id)}
  return b
 }
+const reviewedForStudy=x=>!!(score(x.id)||vote(x.id)==='D'||mark(x.id,'overall'))
 function breakdown(){
  const pool=all.filter(x=>scopeReal==='all'||x.group===scopeReal)
  const scores=pool.map(x=>score(x.id)).filter(Boolean)
@@ -85,7 +86,7 @@ function breakdown(){
  if(sets.length){
   tests.append(node('h3','Compare the study'),node('p','Each trio focuses on one change. Score, mark Overall or kill each shot to reveal the treatments.'))
   for(const set of sets){
-   let xs=pool.filter(x=>x.series===set),rated=xs.filter(x=>score(x.id)||vote(x.id)==='D'||mark(x.id,'overall'))
+   let xs=pool.filter(x=>x.series===set),rated=xs.filter(reviewedForStudy)
    const d=node('details'),head=node('summary','Set '+set+' · '+rated.length+'/'+xs.length+' reviewed')
    d.append(head)
    const done=rated.length===xs.length
@@ -107,7 +108,8 @@ $('insights').onclick=()=>{clearTimeout(goTimer);sample=null;scopeReal=group==='
 $('backReal').onclick=()=>$('results').close()
 $('saveData').onclick=()=>{
  const cols=['Photo','ID','Set','Variable','Treatment','Rating','Decision','Like','Carousel',...Object.values(aspects),'Notes']
- const lines=[cols,...all.map(({id,series,focus,condition})=>[number(id),id,series,focus,condition,score(id)||'',label[vote(id)],liked(id)?'Yes':'',added(id)?order().indexOf(id)+1:'',...parts.map(f=>mark(id,f)?markText(mark(id,f)):''),note(id)])]
+ const hidden=new Set(all.filter(x=>x.series&&!reviewedForStudy(x)).map(x=>x.series))
+ const lines=[cols,...all.map(({id,series,focus,condition})=>[number(id),id,series,hidden.has(series)?'':focus,hidden.has(series)?'':condition,score(id)||'',label[vote(id)],liked(id)?'Yes':'',added(id)?order().indexOf(id)+1:'',...parts.map(f=>mark(id,f)?markText(mark(id,f)):''),note(id)])]
  const escape=v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
  const a=node('a');a.download='pinstripe-realism.csv'
  a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(r=>r.map(escape).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
