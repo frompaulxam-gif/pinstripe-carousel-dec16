@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Round robin · Second look</title>
+<style>
+:root{color-scheme:dark;--mint:#a5edc7;--soft:#b9bdbc;--line:#343736}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#101111;color:#fafafa;font:15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:auto;max-width:1150px}
+button,select,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button,select{background:#252726;border:0;border-radius:9px;padding:9px 12px;min-height:40px;font-weight:550}
+button:active{opacity:.76}button:disabled{opacity:.45;cursor:default}
+a{text-underline-offset:3px}small,#status{font-size:12px;color:var(--soft)}
+main{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:max(9px,env(safe-area-inset-top)) 14px max(10px,env(safe-area-inset-bottom));gap:10px}
+header,footer{width:100%;max-width:720px;margin:auto;display:grid;gap:9px}
+header{position:sticky;top:0;background:#101111}
+.row,nav,.choices{display:flex;align-items:center;gap:8px;justify-content:space-between}
+nav{gap:4px;background:#202121;padding:3px;border-radius:12px}
+nav a{flex:1;text-align:center;text-decoration:none;color:#c8ccca;font-size:14px;padding:10px 0;font-weight:600}
+nav a[aria-current=true]{background:#414543;color:white;border-radius:9px}
+nav b{margin-left:4px;font-variant-numeric:tabular-nums}
+#stage{min-height:0;flex:1;display:flex;align-items:stretch;gap:10px}
+figure{min-height:0;margin:0;min-width:0;flex:1;position:relative;display:flex;align-items:center;justify-content:center;background:#0a0b0b;border-radius:10px;overflow:hidden}
+figure a{width:100%;height:100%;display:block;position:absolute;inset:0}
+figure img{display:block;width:100%;height:100%;object-fit:contain}
+figcaption{position:absolute;top:9px;left:9px;pointer-events:none;background:#111d;color:white;border-radius:6px;padding:5px 9px;font-size:13px}
+#jump{min-width:0;flex:1;max-width:100%;text-overflow:ellipsis}
+#stats{font-weight:550;font-size:15px}
+#prior{color:var(--mint);font-size:14px}
+#meet{display:flex;gap:6px;overflow:auto;scrollbar-width:none}
+#meet button{white-space:nowrap;flex-shrink:0;font-size:13px;min-height:37px}
+#meet button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--mint);color:var(--mint)}
+.choices button{flex:1;min-height:50px;font-size:16px}
+#save{background:var(--mint);color:#0e3023}
+#cut{background:#39292a;color:#ffc9bd}
+#undo{background:transparent;padding:0 3px;min-height:28px;font-size:13px}
+#status{margin-left:auto}#count{color:var(--mint);font-size:13px}
+#end{margin:auto;text-align:center;max-width:500px;overflow:auto;padding:15px}#end p{color:var(--soft)}
+#end button{margin:4px}
+[hidden]{display:none!important}
+@media(max-width:600px){main{padding-inline:9px;gap:7px}header,footer{gap:6px}nav a{font-size:13px}#stage{gap:4px}#stats{font-size:14px}#jump{font-size:16px}#prior{font-size:13px}figcaption{font-size:11px;padding:4px 6px;top:5px;left:5px}.choices button{font-size:15px;padding-inline:5px}}
+@media(max-height:690px){main,header,footer{gap:4px}main{padding-block:5px}button,select,.choices button,#meet button{min-height:34px;padding-block:6px}nav a{padding:6px 0}}
+@media(max-height:490px) and (orientation:landscape){main{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}#stage{grid-column:1;grid-row:1/3}header,footer{grid-column:2}#end{grid-area:1/1/3/2}}
+@media(max-aspect-ratio: 3/5) and (min-height:650px){#stage{flex-direction:column}}
+</style></head>
+<body><main>
+<header><div class="row"><a id="back">Round robin</a><span id="status" role="status">Loading votes…</span><button id="undo" disabled>Undo</button></div>
+<nav><a id="lost">Lost all <b></b></a><a id="mixed">Mixed <b></b></a><a id="saved">Saved <b></b></a></nav>
+<div class="row" id="jumpbar" hidden><button id="prev" aria-label="Previous photo">‹</button><select id="jump" aria-label="Jump to photo"></select><button id="next" aria-label="Next photo">›</button></div></header>
+<section id="stage" hidden><figure><a target="_blank" rel="noopener"><img id="photo" alt=""></a><figcaption id="label"></figcaption></figure><figure id="other" hidden><a target="_blank" rel="noopener"><img id="opponent" alt=""></a><figcaption id="versus"></figcaption></figure></section>
+<section id="end" hidden></section>
+<footer hidden id="controls">
+<div class="row"><span id="stats"></span><span id="count"></span></div>
+<div id="prior"></div>
+<div id="meet" aria-label="Compare opponents"></div>
+<div class="choices"><button id="cut">Confirm out</button><button id="save">Save for review</button></div>
+<small>Tap a result to compare. Your original votes stay intact.</small>
+</footer></main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), room=new URLSearchParams(location.hash.slice(1)).get('r')
+const endpoint=/^[a-f0-9]{32}$/.test(room)?'https://textdb.dev/api/data/ps-'+room:''
+const key='pinstripe:roundChecks:'+room, modes=['lost','mixed','saved'], fmt=n=>'#'+String(n).padStart(2,'0')
+const families=[
+ ['Shoulder carry',[21,63,31,45,6,87,72,77]],
+ ['Walnut duo',[1,70,11,36,44,81,88]],
+ ['Window call',[19,33,47,27]],
+ ['Side profile',[14,38,54,57]],
+ ['Locker chair',[8,22,30,50]],
+ ['Tree call',[5,13,35,51]],
+ ['Walnut chair',[7,28,37,55]],
+ ['Seated on steps',[66,76,79,90]],
+ ['Vinyl',[24,34,52]],
+ ['Standing duo',[12,20,48]],
+ ['Duffel',[2,26,40,49]]
+]
+let mode=modes.includes(new URLSearchParams(location.search).get('set'))?new URLSearchParams(location.search).get('set'):'lost'
+let items=[],rows=[],list=[],index=0,active=null,checks={},pending=false,busy=false,timer,rev=0,historyStack=[],finished=false
+const status=t=>$('status').textContent=t, vote=r=>checks[r.id]?.v||'', here=()=>list[index]
+$('back').href='./?set=pairs'+location.hash
+for(const m of modes){
+ $(m).href='?set='+m+location.hash
+ $(m).onclick=e=>{if(!e.metaKey&&!e.ctrlKey){e.preventDefault();changeTab(m)}}
+}
+function changeTab(m){mode=m;history.replaceState(null,'',$(m).href);start()}
+function extract(data){
+ const result=[]
+ for(const [name,ns] of families){
+  const group=ns.map(n=>({n,name,id:items[n-1].id,games:[],wins:0,both:0,loss:0}))
+  for(const r of group){
+   for(const o of group){
+    if(r===o)continue
+    const d=data.duels[[r.id,o.id].sort().join('_')]?.v
+    if(![r.id,o.id,'both','none'].includes(d))continue
+    const type=d===r.id?'wins':d==='both'?'both':'loss'
+    r[type]++;r.games.push({n:o.n,id:o.id,desc:d==='none'?'Neither':type==='wins'?'Beat':type==='both'?'Both':'Lost to',type})
+   }
+   if(!r.loss||data.votes[r.id]?.v==='D')continue
+   r.games.sort((a,b)=>Number(b.type==='loss')-Number(a.type==='loss'))
+   r.set=r.wins+r.both?'mixed':'lost'
+   r.prior=[data.votes[r.id]?.v==='K'?'Earlier Keep':'',data.likes?.[r.id]?.v?'Liked':'',data.ratings?.[r.id]?.n?data.ratings[r.id].n+'/10 realism':''].filter(Boolean)
+   result.push(r)
+  }
+ }
+ rows=result.sort((a,b)=>a.n-b.n)
+}
+const getList=m=>rows.filter(r=>m==='saved'?vote(r)==='save':r.set===m)
+function start(id){
+ list=getList(mode);index=list.findIndex(r=>id?r.id===id:!vote(r));finished=index<0&&mode!=='saved';index=Math.max(0,index);render()
+}
+function go(i){index=(i+list.length)%list.length;finished=false;render()}
+function image(id,r){const el=$(id);el.alt=r.name+' '+fmt(r.n);el.src='media/'+r.id+'.webp';el.parentElement.href=el.src;el.parentElement.title='Open full resolution'}
+function compare(g){
+ active=active===g?null:g;$('other').hidden=!active
+ if(active){image('opponent',{...g,name:here().name});$('versus').textContent=fmt(g.n)+(g.desc==='Neither'?' · Neither':g.type==='loss'?' · Won':g.type==='both'?' · Both':' · Lost')}
+ Array.from($('meet').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(here().games[i]===active)))
+}
+function render(){
+ for(const m of modes){$(m).querySelector('b').textContent=getList(m).length;$(m).setAttribute('aria-current',String(mode===m))}
+ $('undo').disabled=!historyStack.length
+ const empty=finished||!list.length
+ for(const el of ['stage','controls','jumpbar'])$(el).hidden=empty
+ $('end').hidden=!empty
+ if(empty){
+ const n=list.filter(r=>vote(r)==='save').length
+ $('end').replaceChildren()
+ function add(tag,t,fn){let el=document.createElement(tag);el.textContent=t;if(fn)el.onclick=fn;$('end').append(el)}
+ add('h2',list.length?'Review complete':mode==='saved'?'No photos saved yet':'No results here')
+ add('p',list.length?(list.length-n)+' confirmed out · '+n+' saved for review':'Your round-robin votes stay intact.')
+ if(list.length)add('button','Review again',()=>go(0))
+ if(mode!=='mixed')add('button','See mixed results',()=>changeTab('mixed'))
+ if(mode!=='lost')add('button','See all losses',()=>changeTab('lost'))
+ return
+ }
+ const r=here()
+ $('jump').replaceChildren(...list.map((a,i)=>new Option(fmt(a.n)+' · '+a.name+(vote(a)==='save'?' · Saved':vote(a)==='out'?' · Out':''),i)))
+ $('jump').selectedIndex=index
+ image('photo',r);$('label').textContent=fmt(r.n)+' · '+(index+1)+' / '+list.length
+ $('stats').textContent=r.wins+' won · '+r.both+' both · '+r.loss+' lost'
+ $('count').textContent=list.filter(vote).length+' / '+list.length+' checked'
+ $('prior').textContent=[...r.prior,vote(r)==='save'?'Saved for review':vote(r)==='out'?'Confirmed out':''].filter(Boolean).join(' · ')
+ $('prior').hidden=!$('prior').textContent
+ $('meet').replaceChildren(...r.games.map(g=>{const b=document.createElement('button');b.textContent=g.desc+' '+fmt(g.n);b.onclick=()=>compare(g);return b}))
+ $('meet').scrollLeft=0;active=null;compare(null)
+ $('cut').textContent='Confirm '+fmt(r.n)+' out';$('save').textContent='Save '+fmt(r.n)
+}
+function cache(){try{localStorage.setItem(key,JSON.stringify({checks,pending}))}catch{}}
+function merge(d){for(const [id,x] of Object.entries(d.roundChecks||{}))if((checks[id]?.t||0)<x.t)checks[id]=x}
+async function read(){
+ if(!endpoint)throw Error()
+ const res=await fetch(endpoint+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)})
+ if(!res.ok)throw Error()
+ const data=await res.json();if(!data.votes||!data.duels)throw Error()
+ return data
+}
+async function sync(){
+ if(!pending||busy)return
+ busy=true
+ try{
+ const data=await read();merge(data)
+ const version=rev, batch={...data.roundChecks,...checks}
+ const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,roundChecks:batch}),keepalive:true,signal:AbortSignal.timeout(12000)})
+ if(!res.ok)throw Error()
+ const now=await read()
+ for(const [id,x] of Object.entries(batch))if((now.roundChecks?.[id]?.t||0)<x.t)throw Error()
+ merge(now);pending=rev!==version;cache();status(pending?'Saving…':'Synced')
+ }catch{status('Offline · retrying')}
+ finally{busy=false;if(pending){clearTimeout(timer);timer=setTimeout(sync,rev&&$('status').textContent==='Saving…'?200:5000)}}
+}
+function record(id,v){
+ checks[id]={v,t:Math.max(Date.now(),(checks[id]?.t||0)+1)};pending=true;rev++;cache();status('Saving…');clearTimeout(timer);timer=setTimeout(sync,250)
+}
+function decide(v){
+ const r=here();if(!r)return
+ if(vote(r)!==v){historyStack.push({id:r.id,prev:vote(r),mode});record(r.id,v)}
+ if(mode==='saved'){if(v==='out')start();else go(index+1);return}
+ for(let i=1;i<=list.length;i++)if(!vote(list[(index+i)%list.length]))return go(index+i)
+ finished=true;render()
+}
+$('cut').onclick=()=>decide('out');$('save').onclick=()=>decide('save')
+$('undo').onclick=()=>{const u=historyStack.pop();if(!u)return;record(u.id,u.prev);mode=u.mode;history.replaceState(null,'',$(mode).href);start(u.id)}
+$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1);$('jump').onchange=e=>go(+e.target.value)
+let y=0
+$('stage').addEventListener('touchstart',e=>{y=e.touches.length===1?e.touches[0].clientY:null},{passive:true})
+$('stage').addEventListener('touchend',e=>{if(y===null||visualViewport?.scale>1)return;const d=y-e.changedTouches[0].clientY;if(Math.abs(d)>60)go(index+Math.sign(d))},{passive:true})
+window.onkeydown=e=>{if($('stage').hidden||e.target.tagName==='SELECT')return;if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();go(index+(['ArrowRight','ArrowDown'].includes(e.key)?1:-1))}}
+window.addEventListener('online',sync)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sync()})
+;(async()=>{
+ try{
+ let saved;try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+ if(saved?.pending){checks=saved.checks;pending=true}
+ const [feed,data]=await Promise.all([fetch('feed.json',{cache:'no-store'}).then(r=>r.json()),read()])
+ items=feed.items;merge(data);extract(data);cache();start();status(pending?'Saving…':'Synced');if(pending)sync()
+ }catch{status('Unable to load');$('end').hidden=false;$('end').textContent=endpoint?'Check your connection and reload.':'Open the private review link from Notes.'}
+})()
+</script></body></html>
