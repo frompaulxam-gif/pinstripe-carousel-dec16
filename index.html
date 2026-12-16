@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111212">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Pinstripe · Carousel review</title>
+<link rel="stylesheet" href="review.css">
+<script defer src="config.js"></script>
+<script defer src="review.js"></script>
+</head>
+<body>
+<header>
+<div><strong>Pinstripe</strong><span id="sync" role="status">Loading…</span></div>
+<button id="browse" aria-label="Your picks"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Picks <b id="kept">0</b></button>
+<nav id="groups" aria-label="Photo set">
+<button data-group="all" aria-pressed="true">All</button>
+<button data-group="original" aria-pressed="false">Originals</button>
+<button data-group="new" aria-pressed="false">New</button>
+</nav>
+<div id="bar"><div></div></div>
+</header>
+<main>
+<div id="feed" aria-label="Swipe through photos" tabindex="0"></div>
+<aside id="scale" aria-label="Realism score"><span>Realism</span><div id="ratings"></div></aside>
+<aside id="actions" aria-label="Review actions">
+<button id="note" aria-label="Notes"><i><svg viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 14l1-4 8-8 3 3-8 8z"/></svg></i>Notes</button>
+<button id="like" aria-label="Like"><i><svg viewBox="0 0 24 24"><path d="M12 21C7 17 2 14 2 8.5A5.5 5.5 0 0 1 12 5a5.5 5.5 0 0 1 10 3.5C22 14 17 17 12 21Z"/></svg></i>Like</button>
+<button id="add" aria-label="Add to carousel"><i><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i><span>Add</span></button>
+<button data-v="K" aria-label="Keep"><i><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></i>Keep</button>
+<button data-v="D" aria-label="Kill"><i><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></i>Kill</button>
+</aside>
+<div id="toast" role="status"></div>
+</main>
+<section id="tray" aria-label="Carousel preview">
+<button id="openCart">Carousel <b id="cartCount">0</b></button>
+<div id="strip" class="strip"></div>
+</section>
+<footer>
+<button id="undo" disabled>Undo</button><button id="prev" aria-label="Previous photo">Prev</button>
+<button id="counter" aria-label="Jump to photo">—</button>
+<button id="next" aria-label="Next photo">Next</button><button id="skip">Skip</button>
+</footer>
+<dialog id="editor"><form method="dialog"><div class="row"><strong id="label">Notes</strong><button>Done</button></div>
+<textarea id="text" maxlength="1600" aria-label="Photo notes" placeholder="What looks real? What gives it away?"></textarea></form></dialog>
+<dialog id="sheet"><div class="row"><strong>Your picks</strong><button id="close">Done</button></div>
+<p id="summary"></p><nav id="filters"></nav><div id="grid"></div>
+<div class="row bottom"><button id="copy">Copy results</button><button id="resume">Next unrated</button></div><textarea readonly hidden id="backup"></textarea>
+<p class="help">Keep and Kill advance. Like, Add and realism scores are separate. Kill removes a photo from the carousel.</p>
+</dialog>
+<dialog id="carousel" aria-label="Carousel preview">
+<div class="row"><strong>Carousel</strong><span id="position" aria-live="polite"></span><button id="closeCart">Done</button></div>
+<button id="preview" aria-label="View photo in review"><img alt=""></button>
+<div id="sequence" class="strip" aria-label="Carousel order"></div>
+<div id="arrange"><button id="moveLeft">Move left</button><button id="remove">Remove</button><button id="moveRight">Move right</button></div>
+</dialog>
+<dialog id="zoom"><button aria-label="Close full image">Close</button><img alt="Full photograph"></dialog>
+</body></html>
