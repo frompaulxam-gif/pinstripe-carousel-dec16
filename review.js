@@ -87,7 +87,7 @@ function breakdown(){
  const tests=$('tests');tests.replaceChildren()
  const sets=[...new Set(pool.map(x=>x.series).filter(Boolean))].sort()
  if(sets.length){
-  tests.append(node('h3','Compare the study'),node('p','Each trio focuses on one change. Score, mark Overall or kill each shot to reveal the treatments.'))
+  tests.append(node('h3','Compare the study'),node('p','Score, mark Overall or kill all three photos to reveal the variations in each set.'))
   for(const set of sets){
    let xs=pool.filter(x=>x.series===set),rated=xs.filter(reviewedForStudy)
    const d=node('details'),head=node('summary','Set '+set+' · '+rated.length+'/'+xs.length+' reviewed')
@@ -107,7 +107,7 @@ function breakdown(){
  for(const b of $('scope').children)b.setAttribute('aria-pressed',b.dataset.scope===scopeReal)
 }
 for(const b of $('scope').children)b.onclick=()=>{scopeReal=b.dataset.scope;sample=null;breakdown()}
-$('insights').onclick=()=>{clearTimeout(goTimer);sample=null;scopeReal=['study','next'].includes(group)?group:'all';breakdown();$('results').showModal();$('results').scrollTop=0}
+$('insights').onclick=()=>{clearTimeout(goTimer);sample=null;scopeReal=['study','next','take24'].includes(group)?group:'all';breakdown();$('results').showModal();$('results').scrollTop=0}
 $('backReal').onclick=()=>$('results').close()
 $('saveData').onclick=()=>{
  const cols=['Photo','ID','Set','Variable','Treatment','Rating','Decision','Like','Carousel',...Object.values(aspects),'Notes']
@@ -122,7 +122,8 @@ $('saveData').onclick=()=>{
 const vote=id=>state.votes[id]?.v||'',score=id=>state.ratings[id]?.n||0,note=id=>state.notes[id]?.all||''
 const badge=id=>{
  const row=all.find(x=>x.id===id)
- if(row?.group==='next')return 'New · '+number(id)
+ if(row?.group==='take24')return 'New · '+number(id)
+ if(row?.group==='next')return 'Photo · '+number(id)
  if(row?.group==='study')return 'Study · '+number(id)
  if(row?.group==='flash')return 'Flash · '+number(id)
  if(row?.group==='test')return 'Shirt test '+(all.filter(x=>x.group==='test').findIndex(x=>x.id===id)+1)+'/5'
@@ -394,7 +395,7 @@ zoom.querySelector('img').onclick=e=>{
  if(zoom.classList.toggle('detail'))zoom.scrollTo(zoom.scrollWidth*x-zoom.clientWidth/2,zoom.scrollHeight*y-zoom.clientHeight/2)
 }
 zoom.onclose=()=>zoom.querySelector('img').removeAttribute('src')
-const filters={All:()=>true,Tagged:tagged,New:id=>all.find(x=>x.id===id)?.group==='next',Study:id=>all.find(x=>x.id===id)?.group==='study',Flash:id=>all.find(x=>x.id===id)?.group==='flash','Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
+const filters={All:()=>true,Tagged:tagged,New:id=>all.find(x=>x.id===id)?.group==='take24','93–103':id=>all.find(x=>x.id===id)?.group==='next',Study:id=>all.find(x=>x.id===id)?.group==='study',Flash:id=>all.find(x=>x.id===id)?.group==='flash','Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
 function list(){
  $('summary').textContent=all.filter(x=>score(x.id)).length+' of '+all.length+' rated · '+$('kept').textContent+' kept · '+all.filter(x=>vote(x.id)==='D').length+' killed'
  $('filters').replaceChildren();$('grid').replaceChildren()
@@ -592,7 +593,7 @@ function showWinners(){
 function newPhotos(){
  if(win.open)win.close()
  if(page.open)page.close()
- if(all.some(x=>x.group==='next'))setGroup('next');else location.assign(location.pathname+'?set=next'+location.hash)
+ if(all.some(x=>x.group==='take24'))setGroup('take24');else location.assign(location.pathname+'?set=take24'+location.hash)
 }
 $('otherPairs').onclick=()=>{win.close();openPairs(!bonus&&!hats)}
 $('versus').onclick=()=>openPairs(false)
@@ -635,7 +636,7 @@ page.onkeydown=e=>{
 }
 
 async function init(){
- all=(await(await fetch('feed.json?pairs=2',{cache:'no-store'})).json()).items
+ all=(await(await fetch('feed.json?take=24',{cache:'no-store'})).json()).items
  let cached={}
  try{cached=JSON.parse(localStorage.getItem(key)||'{}');merge(cached);pending=!!cached.pending}catch{}
  for(const b of groups){
@@ -650,7 +651,7 @@ async function init(){
  if(store){
   const start=index
   await sync()
-  if(!first&&!revision&&(group==='all'||group==='next')&&index===start&&!document.querySelector('dialog[open]'))go(Math.max(0,items.findIndex(x=>!done(x.id))))
+  if(!first&&!revision&&(group==='all'||group==='next'||group==='take24')&&index===start&&!document.querySelector('dialog[open]'))go(Math.max(0,items.findIndex(x=>!done(x.id))))
  }
  else status('On device')
  if(requested==='hats')openPairs('hats');else if(requested==='pairs'||requested==='extras')openPairs(requested==='extras')
