@@ -137,3 +137,6 @@ textarea{width:100%;background:var(--panel);color:white;border:0;padding:12px;fo
  .slides .row button{padding-inline:3px}
  .previewTitle{font-size:12px}.previewTitle button{font-size:12px}
 }
+
+.trim button.primary,.overviewSub button.primary{background:var(--green);color:#152212}
+.whole .results:has(+ [data-model-for=D01]){font-size:11px}

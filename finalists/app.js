@@ -4,7 +4,7 @@ const el=(tag,text='',cls='')=>{let x=document.createElement(tag);x.className=cl
 function btn(t,fn,cl=''){let x=el('button',t,cl);x.onclick=fn;return x}
 function select(title,items,chosen,fn){let s=el('select');s.setAttribute('aria-label',title);for(let [k,v] of items)s.add(new Option(v,k));s.value=chosen;s.onchange=()=>fn(s.value);return s}
 let photos,groups,past,matches=[],data=JSON.parse(localStorage.getItem(local)||'{}'),index=0,tab='match',filter='',focus=-1,saving=false,dirty=false,timer,toastTimer,undo=[],ready=false
-const val=k=>data[k]?.value,order=()=>val('order')??val('selection')??(ready&&count()===matches.length?full:[]),answer=m=>val(m.key)??past[m.key],done=m=>!!answer(m),count=()=>matches.filter(done).length
+const val=k=>data[k]?.value,answer=m=>val(m.key)??past[m.key],done=m=>!!answer(m),count=()=>matches.filter(done).length
 function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',2800)}
 function record(key,value){
  data[key]={t:Math.max(Date.now(),1+(data[key]?.t||0)),value}
@@ -31,7 +31,39 @@ function vote(choice){
  let next=nextOpen(index);if(next<0){navigate('edit');toast('All pairs reviewed. Choose your slides.')}else jump(next)
 }
 function undoVote(){if(!undo.length)return;let [i,v]=undo.pop();record(matches[i].key,v);tab='match';jump(i)}
-function setOrder(list){record('order',list);render()}
+const DETAIL='D01'
+function order(){
+ let list=[...(val('order')??val('selection')??(ready&&count()===matches.length?full:[]))]
+ let slot=val('detailSlot')
+ if(Number.isInteger(slot)&&slot>=0&&!list.includes(DETAIL))list.splice(slot,0,DETAIL)
+ return list
+}
+// Keep the original ballots and older versions of the draft readable.
+function setOrder(list){
+ let slot=list.indexOf(DETAIL)
+ if(slot>=0||val('detailSlot')!=null)record('detailSlot',slot)
+ record('order',list.filter(k=>k!==DETAIL));render()
+}
+function plusDetail(){
+ let list=order()
+ if(!list.includes(DETAIL)){
+  let anchor=list.lastIndexOf('C22')
+  if(anchor<0)anchor=list.lastIndexOf('C07')
+  list.splice(anchor>=0?anchor+1:Math.min(4,list.length),0,DETAIL)
+ }
+ return list
+}
+function tryDetail(){
+ let ids=plusDetail()
+ previewOrder(DETAIL,ids,order().includes(DETAIL)?false:'detail')
+}
+function takeDetail(whole=false){
+ let ids=plusDetail()
+ if(!order().includes(DETAIL))setOrder(ids)
+ if(whole)overview(ids,false,ids.indexOf(DETAIL))
+ else previewOrder(DETAIL,ids)
+}
+
 const removed=[]
 function add(id){
  let a=order(),n=a.indexOf(id)
@@ -52,6 +84,7 @@ function undoButton(back){
  return id?btn('Undo '+id,()=>undoRemove(back),'undoRemove'):null
 }
 function scoreLabel(id){
+ if(id===DETAIL)return el('div','Venture embroidery · 2160 × 2700','results')
  let s=stats(id),group=Object.values(groups).find(ids=>ids.includes(id)),best=rank(group)[0].points
  let tag=!s.points&&photos[id].keep?'Earlier Keep':best&&s.points===best?(group.filter(i=>stats(i).points===best).length>1?'Joint winner':'Winner'):''
  return el('div',(tag?tag+' · ':'')+s.points+'/'+(s.total*2)+' pts','results')
@@ -60,8 +93,9 @@ function addBtn(id){let n=order().indexOf(id);return btn(n<0?'+ Add':'✓ Slide 
 function image(id,label='',lazy=false){
  let b=btn('',()=>openPhoto(id),'photo'),img=el('img');img.alt='Open '+id;if(lazy)img.loading='lazy';img.src=photos[id].src;b.append(img,el('i',label||id));return b
 }
-const modelByPhoto={"P08": "oa", "P14": "oa", "C06": "oa", "P16": "oa", "P17": "oa", "C41": "oa", "P23": "oa", "C13": "oa", "C22": "cleanup", "C03": "oa", "C02": "oa", "C07": "oa", "C20": "repair", "C24": "oa", "C27": "flow", "C57": "oa", "C70": "ag", "C72": "ag", "C76": "ag", "C77": "ag", "C87": "ag", "C117": "oa", "C145": "oa", "C151": "oa", "T02": "flow", "T04": "cli", "T09": "oa", "T10": "flow", "T15": "flow", "T17": "flow", "S05": "flow", "S06": "flow", "S10": "flow", "S19": "flow", "W08": "flow"}
+const modelByPhoto={D01:'camera',"P08": "oa", "P14": "oa", "C06": "oa", "P16": "oa", "P17": "oa", "C41": "oa", "P23": "oa", "C13": "oa", "C22": "cleanup", "C03": "oa", "C02": "oa", "C07": "oa", "C20": "repair", "C24": "oa", "C27": "flow", "C57": "oa", "C70": "ag", "C72": "ag", "C76": "ag", "C77": "ag", "C87": "ag", "C117": "oa", "C145": "oa", "C151": "oa", "T02": "flow", "T04": "cli", "T09": "oa", "T10": "flow", "T15": "flow", "T17": "flow", "S05": "flow", "S06": "flow", "S10": "flow", "S19": "flow", "W08": "flow"}
 const models={
+ camera:['Original photograph','Shirt detail','Original photograph · Venture embroidery · 2160 × 2700'],
  oa:['GPT Image','OpenAI','OpenAI GPT Image. The file identifies the model family without a version number.'],
  flow:['Nano Banana Pro','Google Flow','Nano Banana Pro via Google Flow. Confirmed in the generation record.'],
  ag:['Nano Banana','Antigravity','Nano Banana via Antigravity. Gemini 4 Neon High directed the generation. The exact image model version was not recorded.'],
@@ -153,6 +187,10 @@ function previewOrder(id,ids=order(),sample=false){
   origin.replaceChildren(modelLabel(key),scoreLabel(key))
   label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+key
   action.replaceChildren(noteButton(key,()=>previewOrder(key,ids,sample)))
+  if(sample==='detail'){
+   edit.replaceChildren(btn('Add close-up',()=>takeDetail(),'primary'),btn('Keep '+order().length+' slides',()=>overview(order())))
+   return
+  }
   if(sample){edit.replaceChildren(btn('Open full draft',()=>overview(order()),'primary'));return}
   let cut=btn('Remove',()=>{
    let a=order(),i=a.indexOf(key)
@@ -205,7 +243,7 @@ function gallery(edit){
 }
 const suggestion=['C117','S06','C24','C27','C72','C145','T02']
 const full=['C117','S06','C07','T04','C27','C72','C145','C24','C76','P17','S19','C22','T02','P23','C87','S05','C57','P16','T10','C151','C77','T15','C06','C20','T09']
-const captions={C117:'Walnut duo',S06:'Weekender',C07:'Locker room chair',T04:'Bag solo · velvet',C27:'Christmas call',C72:'Velvet carry',C145:'Black hat walk',C24:'Record player',C76:'Seated by the curtain',P17:'Bag solo · original',S19:'Black hat portrait',C22:'Chair close-up',T02:'Reverse duo',P23:'Chair close-up · original',C87:'Front carry',S05:'Walnut duo · glance',C57:'Weekender · profile',P16:'Underarm carry',T10:'Locker room chair',C151:'Walnut duo · turn',C77:'Shoulder strap',T15:'Cream cap',C06:'Shoulder carry',C20:'Walnut duo · close',T09:'Side carry'}
+const captions={D01:'Venture embroidery',C117:'Walnut duo',S06:'Weekender',C07:'Locker room chair',T04:'Bag solo · velvet',C27:'Christmas call',C72:'Velvet carry',C145:'Black hat walk',C24:'Record player',C76:'Seated by the curtain',P17:'Bag solo · original',S19:'Black hat portrait',C22:'Chair close-up',T02:'Reverse duo',P23:'Chair close-up · original',C87:'Front carry',S05:'Walnut duo · glance',C57:'Weekender · profile',P16:'Underarm carry',T10:'Locker room chair',C151:'Walnut duo · turn',C77:'Shoulder strap',T15:'Cream cap',C06:'Shoulder carry',C20:'Walnut duo · close',T09:'Side carry'}
 let returnTo=null
 function closeView(){previewDeck?.destroy();previewDeck=null;view.replaceChildren();view.className='';returnTo=null}
 function noteButton(id,back=null){
@@ -228,12 +266,13 @@ function editNote(id,back){
 function overview(ids=order(),sample=false,focusAt=-1){
  closeView();view.className='overview'
  let active=ids,bar=el('div','','overviewHead'),grid=el('div','','whole')
- let title=el('h2',sample?'Original seven':'Your carousel')
+ let title=el('h2',sample==='detail'?'With close-up':sample?'Original seven':'Your carousel')
  let swipe=btn('Swipe preview',()=>previewOrder(active[0],active,sample),'primary');swipe.disabled=!active.length
  bar.append(title,swipe)
  let sub=el('div','','overviewSub')
  sub.append(el('span',active.length+' slides'),frameToggle(grid))
- if(sample)sub.append(btn('Open full draft',()=>overview(order())))
+ if(sample==='detail')sub.append(btn('Add close-up',()=>takeDetail(true),'primary'))
+ else if(sample)sub.append(btn('Open full draft',()=>overview(order())))
  else{let undo=undoButton(k=>overview(order(),false,order().indexOf(k)));if(undo)sub.append(undo)}
  grid.dataset.ratio=ratio
  active.forEach((id,i)=>{
@@ -261,6 +300,7 @@ function carousel(){
  let tools=el('div','','previewTools')
  let swipe=btn('Swipe preview',()=>previewOrder(a[0],a));swipe.disabled=!a.length
  tools.append(btn('Preview whole carousel',()=>overview(a),'primary'),swipe)
+ if(!a.includes(DETAIL)&&photos[DETAIL].src)tools.append(btn('Try close-up',tryDetail))
  let un=undoButton();if(un)tools.append(un)
  top.append(tools)
  let grid=el('div','','slides')
@@ -275,7 +315,7 @@ function carousel(){
  })
  top.append(grid)
  let actions=el('div','','controls')
- let save=btn(confirmed?'✓ Saved':'Save order',()=>{record('order',[...a]);record('selection',[...a]);render();toast('Carousel order saved')},'primary');save.disabled=!a.length||confirmed
+ let save=btn(confirmed?'✓ Saved':'Save order',()=>{record('selection',[...a]);setOrder(a);toast('Carousel order saved')},'primary');save.disabled=!a.length||confirmed
  actions.append(save,btn('See original seven',()=>overview(suggestion,true)))
  let missing=full.filter(id=>!a.includes(id))
  if(missing.length)actions.append(btn('Add remaining picks ('+missing.length+')',()=>setOrder([...a,...missing])))
@@ -307,12 +347,30 @@ async function start(){
  let bytes=new Uint8Array(await (await fetch('picks.bin')).arrayBuffer()),key=await crypto.subtle.importKey('raw',Uint8Array.from(params.get('k').match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
  let plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
  ;({photos,groups,past}=JSON.parse(new TextDecoder().decode(plain)))
+ photos[DETAIL]={src:'',history:[]}
+ const loadDetail=async()=>{
+  let response=await fetch('detail.bin',{signal:AbortSignal.timeout(25000)})
+  if(!response.ok)throw Error()
+  let packet=new Uint8Array(await response.arrayBuffer())
+  let original=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},key,packet.slice(12))
+  photos[DETAIL].src=URL.createObjectURL(new Blob([original],{type:'image/jpeg'}))
+ }
+ let detailReady=loadDetail().then(()=>true,()=>false)
  for(let [name,list] of Object.entries(groups))for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
  let ids=[list[i],list[j]],key=[...ids].sort().join('/');if((i+j)%2===0)ids.reverse();matches.push({name,key,ids})}
  modal.onclose=()=>{closeView();render()};$('close').onclick=()=>modal.close();$('info').onclick=help
  for(let b of document.querySelectorAll('[data-nav]'))b.onclick=()=>{filter='';navigate(b.dataset.nav)}
- await sync();ready=true;let n=nextOpen(-1);if(n<0)tab='edit';else index=n;render()
  let target=new URLSearchParams(location.search).get('show')
+ await sync()
+ if(target==='detail'||target===DETAIL||order().includes(DETAIL)){
+  if(!await detailReady){
+   main.replaceChildren(el('p','The close-up could not load. Your picks are saved.'),btn('Try again',()=>location.reload()))
+   return
+  }
+ }
+ ready=true;let n=nextOpen(-1);if(n<0)tab='edit';else index=n;render()
+ if(!photos[DETAIL].src)detailReady.then(ok=>{if(ok&&tab==='edit'&&!modal.open)render()})
+ if(target==='detail')tryDetail()
  if(target==='whole')overview(order())
  if(target==='seven')overview(suggestion,true)
  if(target==='results')main.querySelector('.leaders')?.scrollIntoView({block:'center'})
