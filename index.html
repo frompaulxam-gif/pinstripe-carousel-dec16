@@ -7,9 +7,9 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>Pinstripe · Carousel review</title>
-<link rel="stylesheet" href="review.css?flash=3">
+<link rel="stylesheet" href="review.css?study=4">
 <script defer src="config.js"></script>
-<script defer src="review.js?flash=3"></script>
+<script defer src="review.js?study=4"></script>
 </head>
 <body>
 <header>
@@ -17,6 +17,7 @@
 <b id="tag" hidden></b><button id="browse" aria-label="Your picks"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Picks <b id="kept">0</b></button>
 <nav id="groups" aria-label="Photo set">
 <button data-group="all" aria-pressed="true">All</button>
+<button data-group="study" aria-pressed="false">Study</button>
 <button data-group="original" aria-pressed="false">Originals</button>
 <button data-group="new" aria-pressed="false">Takes</button>
 <button data-group="edit" aria-pressed="false">Edits</button>
@@ -37,6 +38,20 @@
 </aside>
 <div id="toast" role="status"></div>
 </main>
+<section id="real" aria-label="Realism by category">
+ <div class="rline"><b>Looks real?</b><span>Tap ✓ · again × · clear</span><button id="markall">All real</button><button id="insights">Results</button></div>
+ <div id="parts"></div>
+</section>
+<dialog id="results" aria-label="Realism results">
+ <div class="row"><strong>Realism results</strong><button id="backReal">Done</button></div>
+ <p id="totals"></p>
+ <nav id="scope" aria-label="Summary scope"><button data-scope="all" aria-pressed="true">All photos</button><button data-scope="study">Study</button></nav>
+ <div id="breakdown"></div>
+ <p class="help">Tap a count to inspect those photos. Only explicit ✓ and × votes count. A blank stays unrated.</p>
+ <div id="examples"></div>
+ <div id="tests"></div>
+ <button id="saveData">Export ratings · CSV</button>
+</dialog>
 <section id="tray" aria-label="Carousel preview">
 <button id="openCart">Carousel <b id="cartCount">0</b></button>
 <div id="strip" class="strip"></div>

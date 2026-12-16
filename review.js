@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),feed=$('feed'),sheet=$('sheet'),editor=$('editor'),zoom=$('zoom')
 const hash=new URLSearchParams(location.hash.slice(1)), room=hash.get('r')||''
 const store=/^[a-f0-9]{32}$/.test(room)?'https://textdb.dev/api/data/ps-'+room:''
-const key=CONFIG.key+':'+(store?room:'local'),fields=['votes','notes','ratings','likes','cart']
+const key=CONFIG.key+':'+(store?room:'local'),fields=['votes','notes','ratings','likes','cart','background','person','shirt','lighting','overall']
 let all=[],group='all',items=[],index=0,filter='All',undoStack=[],eId,timeout,saving=false,pending=false,saveTimer,goTimer,revision=0
 const state=Object.fromEntries(fields.map(f=>[f,{}]))
 const carousel=$('carousel'),groups=[...$('groups').querySelectorAll('button')]
@@ -11,9 +11,112 @@ const pos=id=>state.cart[id]?.position||0
 const order=()=>all.map(i=>i.id).filter(added).sort((a,b)=>pos(a)-pos(b)||state.cart[a].t-state.cart[b].t||a.localeCompare(b))
 let selected='',stripSig='',seqSig=''
 const defaults={votes:{v:''},notes:{all:'',shots:{}},ratings:{n:0},likes:{v:false},cart:{v:false,position:0}}
+const aspects={background:'Background',person:'Person',shirt:'Shirt',lighting:'Lighting',overall:'Overall'}
+const parts=Object.keys(aspects)
+for(const f of parts)defaults[f]={v:0}
+const mark=(id,f)=>state[f][id]?.v||0
+const markText=v=>v===1?'Real':v===-1?'Off':'Unrated'
+const allGood=id=>parts.every(f=>mark(id,f)===1)
+const tagged=id=>parts.some(f=>mark(id,f)!==0)
+const node=(name,t='')=>{const x=document.createElement(name);x.textContent=t;return x}
+function drawTags(id){
+ for(const b of $('parts').children){
+  const f=b.dataset.part,v=mark(id,f)
+  b.dataset.val=v
+  b.setAttribute('aria-label',aspects[f]+' · '+markText(v))
+  b.setAttribute('aria-pressed',v===1?'true':v===-1?'mixed':'false')
+  b.firstChild.textContent=v===1?'✓':v===-1?'×':''
+ }
+ $('markall').setAttribute('aria-pressed',allGood(id))
+ $('markall').textContent=allGood(id)?'Clear all':'All real'
+}
+for(const f of parts){
+ const b=node('button');b.dataset.part=f;b.append(node('span'),node('b',aspects[f]))
+ b.onclick=()=>{
+  const id=idAt(index)
+  if(!ready(id))return
+  const was=mark(id,f)
+  update(id,f,{v:was===1?-1:was===-1?0:1})
+ }
+ $('parts').append(b)
+}
+$('markall').onclick=()=>{
+ const id=idAt(index);if(!ready(id))return
+ const v=allGood(id)?0:1
+ change(id,Object.fromEntries(parts.map(f=>[f,{v}])))
+}
+let scopeReal='all',sample=null
+function reviewThumb(x){
+ const b=node('button'),img=new Image()
+ img.loading='lazy';img.src='thumbs/'+x.id+'.jpg';img.alt='Photo '+number(x.id)
+ b.append(img,node('span',number(x.id)+(score(x.id)?' · '+score(x.id)+'/10':'')))
+ b.onclick=()=>{$('results').close();jump(x.id)}
+ return b
+}
+function breakdown(){
+ const pool=all.filter(x=>scopeReal==='all'||x.group===scopeReal)
+ const scores=pool.map(x=>score(x.id)).filter(Boolean)
+ const count=pool.filter(x=>tagged(x.id)).length
+ $('totals').textContent=count+' of '+pool.length+' tagged · '+(scores.length? (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+'/10 from '+scores.length+' scores':'No scores yet')
+ const table=$('breakdown');table.replaceChildren()
+ for(let h of ['Category','✓ Real','× Off','Real %'])table.append(node('b',h))
+ for(let f of parts){
+  table.append(node('span',aspects[f]))
+  let ns=[]
+  for(let v of [1,-1]){
+   const n=pool.filter(x=>mark(x.id,f)===v).length;ns.push(n)
+   const b=node('button',String(n));b.disabled=!n;b.dataset.val=v
+   b.setAttribute('aria-label',aspects[f]+' · '+markText(v)+' · '+n)
+   b.setAttribute('aria-pressed',sample?.f===f&&sample?.v===v)
+   b.onclick=()=>{sample=sample?.f===f&&sample.v===v?null:{f,v};breakdown()}
+   table.append(b)
+  }
+  table.append(node('span',ns[0]+ns[1]?Math.round(ns[0]*100/(ns[0]+ns[1]))+'%':'—'))
+ }
+ const ex=$('examples');ex.replaceChildren()
+ if(sample){
+  ex.append(node('h3',aspects[sample.f]+' · '+markText(sample.v)))
+  const t=node('div');t.className='minis'
+  for(const x of pool.filter(x=>mark(x.id,sample.f)===sample.v))t.append(reviewThumb(x))
+  ex.append(t)
+ }
+ const tests=$('tests');tests.replaceChildren()
+ const sets=[...new Set(pool.map(x=>x.series).filter(Boolean))]
+ if(sets.length){
+  tests.append(node('h3','Compare the study'),node('p','Each set varies one part of the shot. Score every photo in a set to reveal the treatments.'))
+  for(const set of sets){
+   let xs=pool.filter(x=>x.series===set),rated=xs.filter(x=>score(x.id)||vote(x.id)==='D'||mark(x.id,'overall'))
+   const d=node('details'),head=node('summary','Set '+set+' · '+rated.length+'/'+xs.length+' reviewed')
+   d.append(head)
+   const done=rated.length===xs.length
+   if(done)d.append(node('p',xs[0].focus))
+   for(let x of xs){
+    let r=node('div');r.className='condition'
+    let desc=node('div'),marks=parts.filter(f=>mark(x.id,f)).map(f=>aspects[f]+(mark(x.id,f)===1?' ✓':' ×'))
+    desc.append(node('b',done?x.condition:'Photo '+number(x.id)),node('p',marks.join(' · ')||'No tags'))
+    r.append(reviewThumb(x),desc);d.append(r)
+   }
+   tests.append(d)
+  }
+ }
+ for(const b of $('scope').children)b.setAttribute('aria-pressed',b.dataset.scope===scopeReal)
+}
+for(const b of $('scope').children)b.onclick=()=>{scopeReal=b.dataset.scope;sample=null;breakdown()}
+$('insights').onclick=()=>{clearTimeout(goTimer);sample=null;scopeReal=group==='study'?'study':'all';breakdown();$('results').showModal();$('results').scrollTop=0}
+$('backReal').onclick=()=>$('results').close()
+$('saveData').onclick=()=>{
+ const cols=['Photo','ID','Set','Variable','Treatment','Rating','Decision','Like','Carousel',...Object.values(aspects),'Notes']
+ const lines=[cols,...all.map(({id,series,focus,condition})=>[number(id),id,series,focus,condition,score(id)||'',label[vote(id)],liked(id)?'Yes':'',added(id)?order().indexOf(id)+1:'',...parts.map(f=>mark(id,f)?markText(mark(id,f)):''),note(id)])]
+ const escape=v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+ const a=node('a');a.download='pinstripe-realism.csv'
+ a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(r=>r.map(escape).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+
 const vote=id=>state.votes[id]?.v||'',score=id=>state.ratings[id]?.n||0,note=id=>state.notes[id]?.all||''
 const badge=id=>{
  const row=all.find(x=>x.id===id)
+ if(row?.group==='study')return 'Study · '+number(id)
  if(row?.group==='flash')return 'Flash · '+number(id)
  if(row?.group==='test')return 'Shirt test '+(all.filter(x=>x.group==='test').findIndex(x=>x.id===id)+1)+'/5'
  if(row?.group==='edit')return 'Edit · '+number(id)
@@ -35,6 +138,7 @@ function merge(other){
   if(f==='notes'&&typeof r.all!=='string')continue
   if(f==='likes'&&typeof r.v!=='boolean')continue
   if(f==='cart'&&(typeof r.v!=='boolean'||!Number.isFinite(r.position)))continue
+  if(parts.includes(f)&&![-1,0,1].includes(r.v))continue
   state[f][id]=r
  }
 }
@@ -172,6 +276,7 @@ function setGroup(value,at){
  if(!subset.length)return
  group=value;items=subset
  for(const b of groups)b.setAttribute('aria-pressed',String(group===b.dataset.group))
+ const selectedTab=groups.find(b=>b.dataset.group===group);if(selectedTab)selectedTab.scrollIntoView({block:'nearest',inline:'nearest'})
  feed.replaceChildren(...items.map(({id},i)=>{
   const s=document.createElement('div');s.className='frame';s.dataset.index=i;s.dataset.id=id;return s
  }))
@@ -185,6 +290,7 @@ function jump(id){
 function paint(){
  const id=idAt(index);if(!id)return
  const n=items.filter(i=>done(i.id)).length
+ drawTags(id)
  $('tag').hidden=!badge(id)
  $('tag').textContent=badge(id)
  $('counter').textContent=fmt(index)+' / '+items.length
@@ -276,7 +382,7 @@ zoom.querySelector('img').onclick=e=>{
  if(zoom.classList.toggle('detail'))zoom.scrollTo(zoom.scrollWidth*x-zoom.clientWidth/2,zoom.scrollHeight*y-zoom.clientHeight/2)
 }
 zoom.onclose=()=>zoom.querySelector('img').removeAttribute('src')
-const filters={All:()=>true,Flash:id=>all.find(x=>x.id===id)?.group==='flash','Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
+const filters={All:()=>true,Tagged:tagged,Study:id=>all.find(x=>x.id===id)?.group==='study',Flash:id=>all.find(x=>x.id===id)?.group==='flash','Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
 function list(){
  $('summary').textContent=all.filter(x=>score(x.id)).length+' of '+all.length+' rated · '+$('kept').textContent+' kept · '+all.filter(x=>vote(x.id)==='D').length+' killed'
  $('filters').replaceChildren();$('grid').replaceChildren()
@@ -291,7 +397,7 @@ function list(){
   img.src='thumbs/'+id+'.jpg';img.loading='lazy';img.alt=''
   n.textContent=score(id)?score(id)+'/10':'';cap.append(fmt(i)+(note(id).trim()?' •':''),n)
   b.append(img,cap)
-  const marks=[badge(id),label[vote(id)],liked(id)?'Like':'',added(id)?'#'+(order().indexOf(id)+1):''].filter(Boolean)
+  const marks=[badge(id),tagged(id)?'◆':'',label[vote(id)],liked(id)?'Like':'',added(id)?'#'+(order().indexOf(id)+1):''].filter(Boolean)
   if(marks.length){const m=document.createElement('em');m.textContent=marks.join(' · ');b.append(m)}
   b.onclick=()=>{sheet.close();jump(id)};$('grid').append(b)
  }
@@ -309,7 +415,7 @@ $('resume').onclick=()=>{
  if(next)jump(next.id);else toast('Review complete')
 }
 $('copy').onclick=async()=>{
- const t=all.map(({id},i)=>[fmt(i),id,score(id)||'—',label[vote(id)]||'—',liked(id)?'Like':'—',added(id)?order().indexOf(id)+1:'—',note(id)].join('\t')).join('\n')
+ const t=all.map(({id},i)=>[fmt(i),id,...parts.map(f=>markText(mark(id,f))),score(id)||'—',label[vote(id)]||'—',liked(id)?'Like':'—',added(id)?order().indexOf(id)+1:'—',note(id)].join('\t')).join('\n')
  try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('backup').hidden=false;$('backup').value=t;$('backup').select()}
 }
 sheet.onclose=()=>{$('grid').replaceChildren();$('backup').hidden=true;$('copy').textContent='Copy results'}
@@ -322,13 +428,14 @@ window.onkeydown=e=>{
  const fn={ArrowDown:()=>go(index+1),ArrowUp:()=>go(index-1),k:()=>cast('K'),x:()=>cast('D'),l:()=>$('like').click(),a:()=>$('add').click(),n:()=>$('note').click(),u:undo}[e.key];if(fn){e.preventDefault();fn()}
 }
 async function init(){
- all=(await(await fetch('feed.json?flash=3',{cache:'no-store'})).json()).items
+ all=(await(await fetch('feed.json?study=4',{cache:'no-store'})).json()).items
  let cached={}
  try{cached=JSON.parse(localStorage.getItem(key)||'{}');merge(cached);pending=!!cached.pending}catch{}
  for(const b of groups){
   const count=all.filter(x=>b.dataset.group==='all'||x.group===b.dataset.group).length
-  const n=document.createElement('small');n.textContent=count;b.append(n);b.disabled=!count
+  const n=document.createElement('small');n.textContent=count;b.append(n);b.disabled=!count;b.hidden=!count
  }
+ $('scope').children[1].hidden=!all.some(x=>x.group==='study')
  const params=new URLSearchParams(location.search),requested=params.get('set'),first=all[Number(params.get('from'))-1]
  const open=groups.some(b=>b.dataset.group===requested&&!b.disabled)?requested:'all'
  setGroup(open,first?.id)
