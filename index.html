@@ -7,15 +7,16 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>Pinstripe · Carousel review</title>
-<link rel="stylesheet" href="review.css?study=4">
+<link rel="stylesheet" href="review.css?pairs=1">
 <script defer src="config.js"></script>
-<script defer src="review.js?study=6"></script>
+<script defer src="review.js?pairs=1"></script>
 </head>
 <body>
 <header>
 <div><strong>Pinstripe</strong><span id="sync" role="status">Loading…</span></div>
 <b id="tag" hidden></b><button id="browse" aria-label="Your picks"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Picks <b id="kept">0</b></button>
 <nav id="groups" aria-label="Photo set">
+<button id="versus">Pairs</button><button data-group="next" aria-pressed="false">New</button>
 <button data-group="all" aria-pressed="true">All</button>
 <button data-group="study" aria-pressed="false">Study</button>
 <button data-group="original" aria-pressed="false">Originals</button>
@@ -42,10 +43,21 @@
  <div class="rline"><b>Looks real?</b><span>Tap ✓ · again × · clear</span><button id="markall">All real</button><button id="insights">Results</button></div>
  <div id="parts"></div>
 </section>
+<dialog id="duels" aria-label="Round robin">
+ <div class="pairtop"><div><strong>Round robin</strong><small id="pairSync"></small></div><button id="shortlist">Saved</button><button id="toNew">New photos</button><button id="closePairs" aria-label="Close pairs">×</button></div>
+ <div id="pairHead"><select id="matchIndex" aria-label="Jump to matchup"></select><span id="pairProgress"></span></div>
+ <progress id="matchBar"></progress>
+ <div id="switchView"><button id="viewA">A</button><button id="viewB">B</button><button id="dualView">Side by side</button></div>
+ <div id="opponents"></div>
+ <div id="duelFoot"><small id="guidance">Save your favourites here. Original votes stay the same.</small>
+ <div id="decide"><button data-w="A">Save A</button><button data-w="B">Save B</button><button data-w="both">Both</button><button data-w="none">Neither</button></div>
+ <div class="pairnav"><button id="backMatch">Previous</button><button id="unmatch">Undo</button><button id="skipMatch">Skip</button></div></div>
+</dialog>
+<dialog id="winners"><div class="row"><strong>Round robin saves</strong><button id="returnMatch">Back</button></div><p id="savedTip"></p><div id="savedGrid"></div><button id="freshStart">Review new photos</button></dialog>
 <dialog id="results" aria-label="Realism results">
  <div class="row"><strong>Realism results</strong><button id="backReal">Done</button></div>
  <p id="totals"></p>
- <nav id="scope" aria-label="Summary scope"><button data-scope="all" aria-pressed="true">All photos</button><button data-scope="study">Study</button></nav>
+ <nav id="scope" aria-label="Summary scope"><button data-scope="all" aria-pressed="true">All photos</button><button data-scope="study">Study</button><button data-scope="next">New</button></nav>
  <div id="breakdown"></div>
  <p class="help">Tap a count to inspect those photos. Only explicit ✓ and × votes count. A blank stays unrated.</p>
  <div id="examples"></div>

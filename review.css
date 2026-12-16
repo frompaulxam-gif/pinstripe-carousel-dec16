@@ -178,3 +178,47 @@ body{grid-template-rows:auto minmax(0,1fr) auto auto auto}
 @media(max-width:355px){.rline{font-size:10px;gap:3px}.rline>button{font-size:11px}#parts{gap:2px}}
 @media(max-height:710px){#parts button{height:38px}.rline>button{min-height:27px}#tray{height:36px;margin-top:1px}#strip button{height:33px;width:27px}#ratings button{height:clamp(21px,calc(9dvh - 27px),36px)}#actions i{height:33px;width:33px}#actions{gap:3px}}
 @media(max-height:520px){#real{display:flex;gap:8px;align-items:center;max-width:780px}.rline>span,.rline>b{display:none}#parts{flex:1}#parts button{font-size:10px;gap:1px;height:34px}#ratings button{height:clamp(21px,9dvh,35px)}}
+
+#groups{justify-content:safe center;overflow-x:auto;scrollbar-width:none}
+#groups button{flex-shrink:0}
+#groups #versus{background:#203a31;color:var(--mint);padding:0 10px}
+#parts{grid-template-columns:1.52fr 1fr .82fr .76fr 1.05fr 1fr;gap:3px}
+#parts button{min-width:0;padding:0;font-size:clamp(10px,2.98vw,13px)}
+#parts [disabled]{opacity:.45}
+#duels{background:#101212;color:#fff;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:var(--top) max(10px,env(safe-area-inset-right)) var(--bot)}
+#duels[open]{display:grid;grid-template-rows:auto auto 3px auto minmax(0,1fr) auto;gap:6px}
+#duels>*{width:min(100%,1340px);margin-inline:auto;min-width:0}
+.pairtop,#pairHead,.pairnav,#switchView{display:flex;align-items:center;gap:9px;justify-content:space-between}
+.pairtop>div{margin-right:auto;line-height:1.1}
+.pairtop strong{font-size:17px}
+.pairtop button,#freshStart,#returnMatch{color:var(--mint);font-size:14px}
+#closePairs{font-size:25px;color:white}
+#pairSync{font-size:11px;color:#c1c9c6;display:block;margin-top:4px}
+#matchIndex{min-width:0;max-width:72%;padding:7px;background:#232727;border:0;color:white;border-radius:8px;font:600 14px system-ui}
+#matchBar{appearance:none;height:3px;color:var(--mint);background:#333;border:none;accent-color:var(--mint)}
+#matchBar::-webkit-progress-bar{background:#333}
+#matchBar::-webkit-progress-value{background:var(--mint)}
+#pairProgress{white-space:nowrap;color:#bbc5c0;font-size:12px}
+#opponents{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x pinch-zoom}
+#opponents button{position:relative;flex:1;min-width:0;min-height:0;scroll-snap-align:start;overflow:hidden;background:#090a0a;border-radius:7px;cursor:zoom-in}
+#opponents img{width:100%;height:100%;object-fit:contain;display:block}
+#opponents b{position:absolute;left:10px;top:10px;font-size:13px;font-weight:600;letter-spacing:.03em;border:1px solid #ffffff32;border-radius:6px;background:#151715dd;padding:6px 10px}
+#switchView{justify-content:center;gap:4px}
+#switchView button{padding:0 14px;background:#242828;min-height:34px;border-radius:8px;font-size:13px}
+#duels button[aria-pressed=true]{background:var(--mint);color:#14281d}
+#duels #duelFoot{max-width:600px}
+#guidance{display:block;text-align:center;font-size:12px;color:#bac2bf;padding:3px 0 8px}
+#decide{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#decide button{background:#282c2c;border-radius:10px;min-height:47px;font-size:15px}
+#decide button:nth-child(-n+2){color:var(--mint);border:1px solid #98e3be77}
+.pairnav button{font-size:14px;color:#b9c7c0;min-width:70px}
+#savedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#savedGrid button{display:flex;flex-direction:column;font-size:12px;background:#242827;border-radius:6px;padding-bottom:7px}
+#savedGrid img{width:100%;aspect-ratio:4/5;object-fit:contain}
+#savedTip{color:var(--grey);font-size:14px}
+#opponents.single button{flex:0 0 100%}
+#freshStart{width:100%;margin-top:12px}
+@media(max-width:365px){.pairtop strong{font-size:14px}.pairtop button,#decide button{font-size:13px}#guidance{font-size:11px}#parts{gap:2px}#real{padding-inline:4px}}
+@media(max-height:525px){#duels[open]{grid-template-rows:36px 0 2px 0 minmax(0,1fr) 38px;gap:2px;padding:0 5px}#switchView,#pairHead,#guidance{visibility:hidden}#duels #duelFoot{display:flex;max-width:800px}#decide{flex:2}#decide button,.pairnav button{min-height:34px;font-size:12px;min-width:40px}.pairnav{flex:1;margin-left:12px}}
+
+#toNew[hidden],#freshStart[hidden]{display:none}

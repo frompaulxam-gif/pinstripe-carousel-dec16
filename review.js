@@ -2,30 +2,33 @@
 const $=id=>document.getElementById(id),feed=$('feed'),sheet=$('sheet'),editor=$('editor'),zoom=$('zoom')
 const hash=new URLSearchParams(location.hash.slice(1)), room=hash.get('r')||''
 const store=/^[a-f0-9]{32}$/.test(room)?'https://textdb.dev/api/data/ps-'+room:''
-const key=CONFIG.key+':'+(store?room:'local'),fields=['votes','notes','ratings','likes','cart','background','person','shirt','lighting','overall']
+const key=CONFIG.key+':'+(store?room:'local'),fields=['votes','notes','ratings','likes','cart','background','person','shirt','bag','lighting','overall','duels']
 let all=[],group='all',items=[],index=0,filter='All',undoStack=[],eId,timeout,saving=false,pending=false,saveTimer,goTimer,revision=0
 const state=Object.fromEntries(fields.map(f=>[f,{}]))
-const carousel=$('carousel'),groups=[...$('groups').querySelectorAll('button')]
+const carousel=$('carousel'),groups=[...$('groups').querySelectorAll('[data-group]')]
 const liked=id=>!!state.likes[id]?.v,added=id=>!!state.cart[id]?.v&&vote(id)!=='D'
 const pos=id=>state.cart[id]?.position||0
 const order=()=>all.map(i=>i.id).filter(added).sort((a,b)=>pos(a)-pos(b)||state.cart[a].t-state.cart[b].t||a.localeCompare(b))
 let selected='',stripSig='',seqSig=''
 const defaults={votes:{v:''},notes:{all:'',shots:{}},ratings:{n:0},likes:{v:false},cart:{v:false,position:0}}
-const aspects={background:'Background',person:'Person',shirt:'Shirt',lighting:'Lighting',overall:'Overall'}
+const aspects={background:'Background',person:'Person',shirt:'Shirt',bag:'Bag',lighting:'Lighting',overall:'Overall'}
 const parts=Object.keys(aspects)
 for(const f of parts)defaults[f]={v:0}
 const mark=(id,f)=>state[f][id]?.v||0
 const markText=v=>v===1?'Real':v===-1?'Off':'Unrated'
-const allGood=id=>parts.every(f=>mark(id,f)===1)
+const bags=new Set([2,3,6,9,14,17,21,26,31,38,39,40,45,49,54,57,58,63,64,65,66,67,69,72,76,77,79,84,87,89,90])
+const visibleBag=id=>bags.has(+number(id))||all.find(x=>x.id===id)?.bag===true
+const relevant=id=>parts.filter(f=>f!=='bag'||visibleBag(id))
+const allGood=id=>relevant(id).every(f=>mark(id,f)===1)
 const tagged=id=>parts.some(f=>mark(id,f)!==0)
 const node=(name,t='')=>{const x=document.createElement(name);x.textContent=t;return x}
 function drawTags(id){
  for(const b of $('parts').children){
   const f=b.dataset.part,v=mark(id,f)
-  b.dataset.val=v
+  b.dataset.val=v;b.disabled=f==='bag'&&!visibleBag(id)
   b.setAttribute('aria-label',aspects[f]+' · '+markText(v))
   b.setAttribute('aria-pressed',v===1?'true':v===-1?'mixed':'false')
-  b.firstChild.textContent=v===1?'✓':v===-1?'×':''
+  b.firstChild.textContent=b.disabled?'–':v===1?'✓':v===-1?'×':''
  }
  $('markall').setAttribute('aria-pressed',allGood(id))
  $('markall').textContent=allGood(id)?'Clear all':'All real'
@@ -43,7 +46,7 @@ for(const f of parts){
 $('markall').onclick=()=>{
  const id=idAt(index);if(!ready(id))return
  const v=allGood(id)?0:1
- change(id,Object.fromEntries(parts.map(f=>[f,{v}])))
+ change(id,Object.fromEntries(relevant(id).map(f=>[f,{v}])))
 }
 let scopeReal='all',sample=null
 function reviewThumb(x){
@@ -104,7 +107,7 @@ function breakdown(){
  for(const b of $('scope').children)b.setAttribute('aria-pressed',b.dataset.scope===scopeReal)
 }
 for(const b of $('scope').children)b.onclick=()=>{scopeReal=b.dataset.scope;sample=null;breakdown()}
-$('insights').onclick=()=>{clearTimeout(goTimer);sample=null;scopeReal=group==='study'?'study':'all';breakdown();$('results').showModal();$('results').scrollTop=0}
+$('insights').onclick=()=>{clearTimeout(goTimer);sample=null;scopeReal=['study','next'].includes(group)?group:'all';breakdown();$('results').showModal();$('results').scrollTop=0}
 $('backReal').onclick=()=>$('results').close()
 $('saveData').onclick=()=>{
  const cols=['Photo','ID','Set','Variable','Treatment','Rating','Decision','Like','Carousel',...Object.values(aspects),'Notes']
@@ -119,6 +122,7 @@ $('saveData').onclick=()=>{
 const vote=id=>state.votes[id]?.v||'',score=id=>state.ratings[id]?.n||0,note=id=>state.notes[id]?.all||''
 const badge=id=>{
  const row=all.find(x=>x.id===id)
+ if(row?.group==='next')return 'New · '+number(id)
  if(row?.group==='study')return 'Study · '+number(id)
  if(row?.group==='flash')return 'Flash · '+number(id)
  if(row?.group==='test')return 'Shirt test '+(all.filter(x=>x.group==='test').findIndex(x=>x.id===id)+1)+'/5'
@@ -129,11 +133,15 @@ const label={K:'Keep',D:'Kill','':''},idAt=i=>items[i]?.id,done=id=>!!(score(id)
 const photo=id=>'media/'+id+'.webp',unrated=id=>!score(id)&&vote(id)!=='D'
 const fmt=i=>String(i+1).padStart(2,'0')
 const number=id=>fmt(all.findIndex(x=>x.id===id))
-function status(t,bad=false){$('sync').textContent=t;$('sync').classList.toggle('warn',bad)}
+function status(t,bad=false){$('pairSync').textContent=t;$('sync').textContent=t;$('sync').classList.toggle('warn',bad)}
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(timeout);timeout=setTimeout(()=>$('toast').classList.remove('show'),850)}
 function persist(){try{localStorage.setItem(key,JSON.stringify({...state,pending}))}catch(e){status('Storage full',true)}}
 function merge(other){
- for(const f of fields)for(const {id} of all){
+ for(const [k,r] of Object.entries(other?.duels||{})){
+  const ids=k.split('_')
+  if(ids.length===2&&ids.every(id=>all.some(x=>x.id===id))&&Number.isFinite(r?.t)&&r.t>(state.duels[k]?.t||0)&&[...ids,'both','none',''].includes(r.v))state.duels[k]=r
+ }
+ for(const f of fields.filter(x=>x!=='duels'))for(const {id} of all){
   const r=other?.[f]?.[id]
   if(!r||!Number.isFinite(r.t)||r.t<=(state[f][id]?.t||0))continue
   if(f==='votes'&&!Object.hasOwn(label,r.v))continue
@@ -291,6 +299,7 @@ function jump(id){
  if(i>=0)go(i);else setGroup('all',id)
 }
 function paint(){
+ pairCount()
  const id=idAt(index);if(!id)return
  const n=items.filter(i=>done(i.id)).length
  drawTags(id)
@@ -385,7 +394,7 @@ zoom.querySelector('img').onclick=e=>{
  if(zoom.classList.toggle('detail'))zoom.scrollTo(zoom.scrollWidth*x-zoom.clientWidth/2,zoom.scrollHeight*y-zoom.clientHeight/2)
 }
 zoom.onclose=()=>zoom.querySelector('img').removeAttribute('src')
-const filters={All:()=>true,Tagged:tagged,Study:id=>all.find(x=>x.id===id)?.group==='study',Flash:id=>all.find(x=>x.id===id)?.group==='flash','Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
+const filters={All:()=>true,Tagged:tagged,New:id=>all.find(x=>x.id===id)?.group==='next',Study:id=>all.find(x=>x.id===id)?.group==='study',Flash:id=>all.find(x=>x.id===id)?.group==='flash','Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
 function list(){
  $('summary').textContent=all.filter(x=>score(x.id)).length+' of '+all.length+' rated · '+$('kept').textContent+' kept · '+all.filter(x=>vote(x.id)==='D').length+' killed'
  $('filters').replaceChildren();$('grid').replaceChildren()
@@ -430,8 +439,182 @@ window.onkeydown=e=>{
  if(/^\d$/.test(e.key))return rate(+e.key||10)
  const fn={ArrowDown:()=>go(index+1),ArrowUp:()=>go(index-1),k:()=>cast('K'),x:()=>cast('D'),l:()=>$('like').click(),a:()=>$('add').click(),n:()=>$('note').click(),u:undo}[e.key];if(fn){e.preventDefault();fn()}
 }
+// Identity is tied to both original image IDs. Pair choices never alter individual votes.
+const matchFamilies=[
+ ['Shoulder carry',[21,63,31,45,6,87,72,77]],
+ ['Walnut duo',[1,70,11,36,44,81,88]],
+ ['Window call',[19,33,47,27]],
+ ['Side profile',[14,38,54,57]],
+ ['Locker chair',[8,22,30,50]],
+ ['Tree call',[5,13,35,51]],
+ ['Walnut chair',[7,28,37,55]],
+ ['Seated on steps',[66,76,79,90]],
+ ['Vinyl',[24,34,52]],
+ ['Standing duo',[12,20,48]],
+ ['Duffel',[2,26,40,49]]
+]
+let matches=[],turn=0,undos=[],flipping=false,fullView=innerWidth<700&&innerHeight>525,slide=0
+const page=$('duels'),film=$('opponents'),win=$('winners')
+const result=m=>state.duels[m.key]?.v||''
+function fixture(){
+ const rounds=matchFamilies.map(([title,ns])=>{
+  const ids=ns.map(n=>all[n-1].id).filter(id=>vote(id)!=='D')
+  const games=[]
+  // Rotate opponents so every pair meets once.
+  if(ids.length%2)ids.push(null)
+  for(let r=0;r<ids.length-1;r++){
+   for(let i=0;i<ids.length/2;i++){
+    const a=ids[i],b=ids[ids.length-i-1]
+    if(a&&b)games.push({title,ids:(r+i)%2?[b,a]:[a,b],key:[a,b].sort().join('_')})
+   }
+   ids.splice(1,0,ids.pop())
+  }
+  return games
+ })
+ const out=[]
+ while(rounds.some(g=>g.length))for(const g of rounds)if(g.length)out.push(g.shift())
+ return out
+}
+function pairCount(){
+ if(!page.open)return
+ const n=matches.filter(result).length
+ $('pairProgress').textContent=n+' / '+matches.length+' done'
+ $('matchBar').max=matches.length||1;$('matchBar').value=n
+ $('pairSync').textContent=$('sync').textContent
+ const m=matches[turn]
+ if(!m)return
+ const v=result(m)
+ for(const b of $('decide').children)b.setAttribute('aria-pressed',v===choice(m,b.dataset.w))
+ $('unmatch').disabled=!undos.length
+ $('backMatch').disabled=turn===0
+ $('skipMatch').textContent=turn===matches.length-1?'Finish':'Skip'
+}
+function choice(m,value){return value==='A'?m.ids[0]:value==='B'?m.ids[1]:value}
+function selectSide(s){
+ slide=s
+ $('viewA').setAttribute('aria-pressed',fullView&&s===0)
+ $('viewB').setAttribute('aria-pressed',fullView&&s===1)
+ $('dualView').setAttribute('aria-pressed',!fullView)
+}
+function showSide(s){
+ fullView=s!==2
+ film.classList.toggle('single',fullView)
+ selectSide(s===1?1:0)
+ film.scrollLeft=slide*(film.clientWidth+8)
+}
+function zoomMatch(id){
+ zoom.classList.remove('detail');zoom.querySelector('img').src=photo(id);zoom.showModal()
+}
+function drawMatch(n){
+ if(n>=matches.length){showWinners();return}
+ turn=Math.max(n,0);let m=matches[turn]
+ $('matchIndex').selectedIndex=turn
+ film.replaceChildren()
+ for(const b of $('decide').children)b.disabled=true
+ for(const [i,id] of m.ids.entries()){
+  const b=node('button'),img=new Image(),tag=node('b',(i?'B':'A')+'  ·  '+number(id))
+  img.alt='Photo '+number(id);b.onclick=()=>zoomMatch(id)
+  img.onload=()=>{if(m===matches[turn]&&film.children.length===2&&[...film.querySelectorAll('img')].every(im=>im.naturalWidth))for(const x of $('decide').children)x.disabled=false}
+  img.onerror=()=>{tag.textContent='Retry';b.onclick=()=>drawMatch(turn)}
+  b.append(img,tag);film.append(b);img.src=photo(id)
+ }
+ showSide(fullView?0:2);pairCount()
+}
+function openPairs(){
+ clearTimeout(goTimer)
+ matches=fixture()
+ if(store&&!state.votes[all[0].id]&&!Object.keys(state.votes).length){toast('Waiting for votes');return}
+ if(!matches.length){toast('No pairs available');return}
+ $('matchIndex').replaceChildren(...matches.map((m,i)=>new Option((i+1)+' · '+m.title+' · '+m.ids.map(number).join(' / '),m.key)))
+ if(!page.open)page.showModal()
+ const n=matches.findIndex(m=>!result(m))
+ drawMatch(n<0?0:n)
+ if(n<0)showWinners()
+}
+function saveChoice(value){
+ if(flipping)return
+ const m=matches[turn],prev=result(m)
+ if(m.ids.some(id=>vote(id)==='D')){openPairs();return}
+ flipping=true;const v=choice(m,value)
+ if(v!==prev){
+  change(m.key,{duels:{v}},false)
+  undos.push({k:m.key,v:prev,t:state.duels[m.key].t})
+ }
+ pairCount()
+ setTimeout(()=>{
+  flipping=false
+  if(!page.open||matches[turn]!==m)return
+  if(matches.every(result))return showWinners()
+  for(let k=1;k<=matches.length;k++){
+   const j=(turn+k)%matches.length
+   if(!result(matches[j]))return drawMatch(j)
+  }
+ },210)
+}
+function showWinners(){
+ let tally=new Map()
+ for(const m of matches)if(result(m))for(const id of m.ids){
+  if(vote(id)==='D')continue
+  let v=tally.get(id)||[0,0]
+  v[1]++;if([id,'both'].includes(result(m)))v[0]++
+  tally.set(id,v)
+ }
+ const entries=[...tally].filter(([,v])=>v[0]).sort((a,b)=>b[1][0]/b[1][1]-a[1][0]/a[1][1]||b[1][0]-a[1][0])
+ $('savedGrid').replaceChildren()
+ for(const [id,[yes,n]] of entries){
+  const b=node('button'),im=new Image();im.alt='Photo '+number(id);im.src='thumbs/'+id+'.jpg'
+  b.append(im,node('span',number(id)+' · '+yes+'/'+n+' saved'))
+  b.onclick=()=>{win.close();page.close();jump(id)}
+  $('savedGrid').append(b)
+ }
+ $('savedTip').textContent=matches.filter(result).length+' of '+matches.length+' pairs reviewed. '+(entries.length?'Both counts for each photo. Tap a photo to open it in the reviewer.':'Save A, B or both to build this list.')
+ if(!win.open)win.showModal()
+}
+function newPhotos(){
+ if(win.open)win.close()
+ if(page.open)page.close()
+ if(all.some(x=>x.group==='next'))setGroup('next');else location.assign(location.pathname+'?set=next'+location.hash)
+}
+$('versus').onclick=openPairs
+$('shortlist').onclick=showWinners
+$('returnMatch').onclick=()=>win.close()
+$('toNew').onclick=$('freshStart').onclick=newPhotos
+$('closePairs').onclick=()=>page.close()
+page.onclose=()=>film.replaceChildren()
+$('matchIndex').onchange=e=>drawMatch(e.target.selectedIndex)
+$('backMatch').onclick=()=>drawMatch(turn-1)
+$('skipMatch').onclick=()=>drawMatch(turn+1)
+$('viewA').onclick=()=>showSide(0)
+$('viewB').onclick=()=>showSide(1)
+$('dualView').onclick=()=>showSide(2)
+film.onscroll=()=>{if(fullView)selectSide(film.scrollLeft>film.clientWidth/2?1:0)}
+for(const b of $('decide').children)b.onclick=()=>saveChoice(b.dataset.w)
+$('unmatch').onclick=()=>{
+ const h=undos.pop();if(!h)return
+ if(state.duels[h.k]?.t===h.t){
+  change(h.k,{duels:{v:h.v}},false)
+  const previous=undos.slice().reverse().find(x=>x.k===h.k)
+  if(previous)previous.t=state.duels[h.k].t
+ }
+ drawMatch(matches.findIndex(x=>x.key===h.k))
+}
+let startPair,lastScroll=0
+film.addEventListener('touchstart',e=>{startPair=e.touches[0]},{passive:true})
+film.addEventListener('touchend',e=>{
+ if(!startPair)return
+ const t=e.changedTouches[0],dy=t.clientY-startPair.clientY
+ if(Math.abs(dy)>65&&Math.abs(dy)>1.4*Math.abs(t.clientX-startPair.clientX))drawMatch(turn+(dy>0?-1:1))
+ startPair=null
+},{passive:true})
+film.onwheel=e=>{if(Math.abs(e.deltaY)>25&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&Date.now()-lastScroll>600){lastScroll=Date.now();drawMatch(turn+Math.sign(e.deltaY))}}
+page.onkeydown=e=>{
+ if(e.target.tagName==='SELECT'||e.repeat)return
+ const map={a:'viewA',b:'viewB',ArrowLeft:'viewA',ArrowRight:'viewB',ArrowUp:'backMatch',ArrowDown:'skipMatch',u:'unmatch'}
+ if(map[e.key]){e.preventDefault();$(map[e.key]).click()}
+}
+
 async function init(){
- all=(await(await fetch('feed.json?study=5',{cache:'no-store'})).json()).items
+ all=(await(await fetch('feed.json?pairs=1',{cache:'no-store'})).json()).items
  let cached={}
  try{cached=JSON.parse(localStorage.getItem(key)||'{}');merge(cached);pending=!!cached.pending}catch{}
  for(const b of groups){
@@ -440,14 +623,16 @@ async function init(){
  }
  $('scope').children[1].hidden=!all.some(x=>x.group==='study')
  const params=new URLSearchParams(location.search),requested=params.get('set'),first=all[Number(params.get('from'))-1]
+ for(const b of [$('toNew'),$('freshStart'),$('scope').children[2]])b.hidden=!all.some(x=>x.group==='next')
  const open=groups.some(b=>b.dataset.group===requested&&!b.disabled)?requested:'all'
  setGroup(open,first?.id)
  if(store){
   const start=index
   await sync()
-  if(!first&&!revision&&group==='all'&&index===start&&!document.querySelector('dialog[open]'))go(Math.max(0,items.findIndex(x=>!done(x.id))))
+  if(!first&&!revision&&(group==='all'||group==='next')&&index===start&&!document.querySelector('dialog[open]'))go(Math.max(0,items.findIndex(x=>!done(x.id))))
  }
  else status('On device')
+ if(requested==='pairs')openPairs()
 }
 window.addEventListener('hashchange',()=>{
  const h=new URLSearchParams(location.hash.slice(1))
