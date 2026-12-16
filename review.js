@@ -456,6 +456,7 @@ const matchFamilies=[
 let matches=[],turn=0,undos=[],flipping=false,fullView=innerWidth<700&&innerHeight>525,slide=0
 const page=$('duels'),film=$('opponents'),win=$('winners')
 const result=m=>state.duels[m.key]?.v||''
+let hats=false,bonus=false
 function fixture(){
  const rounds=matchFamilies.map(([title,ns])=>{
   const ids=ns.map(n=>all[n-1].id).filter(id=>vote(id)!=='D')
@@ -473,6 +474,20 @@ function fixture(){
  })
  const out=[]
  while(rounds.some(g=>g.length))for(const g of rounds)if(g.length)out.push(g.shift())
+ if(hats){
+  const ids=[all[101].id,all[102].id]
+  return [{title:'Olive or black',ids,key:ids.slice().sort().join('_')}]
+ }
+ if(bonus){
+  const add=[]
+  for(const [title,ns] of [['Cream cap',[9,58,65,67]],['Standing duo',[20,41,48]],['Vinyl',[24,34,42]]]){
+   for(let i=0;i<ns.length;i++)for(const j of ns.slice(i+1)){
+    const ids=[all[ns[i]-1].id,all[j-1].id],key=ids.slice().sort().join('_')
+    if(!ids.some(id=>vote(id)==='D')&&!out.some(m=>m.key===key))add.push({title,ids,key})
+   }
+  }
+  return add
+ }
  return out
 }
 function pairCount(){
@@ -520,10 +535,14 @@ function drawMatch(n){
  }
  showSide(fullView?0:2);pairCount()
 }
-function openPairs(){
+function openPairs(extra=false){
+ hats=extra==='hats';bonus=extra===true
+ $('otherPairs').textContent=(bonus||hats)?'Main pairs':'Extra pairs'
+ $('duels').querySelector('strong').textContent=hats?'Hat test':bonus?'Extra pairs':'Round robin'
+ $('guidance').textContent=bonus?'Compare the pose even if a detail needs fixing.':'Save your favourites here. Original votes stay the same.'
  clearTimeout(goTimer)
  matches=fixture()
- if(store&&!state.votes[all[0].id]&&!Object.keys(state.votes).length){toast('Waiting for votes');return}
+ if(!hats&&store&&!state.votes[all[0].id]&&!Object.keys(state.votes).length){toast('Waiting for votes');return}
  if(!matches.length){toast('No pairs available');return}
  $('matchIndex').replaceChildren(...matches.map((m,i)=>new Option((i+1)+' · '+m.title+' · '+m.ids.map(number).join(' / '),m.key)))
  if(!page.open)page.showModal()
@@ -534,7 +553,7 @@ function openPairs(){
 function saveChoice(value){
  if(flipping)return
  const m=matches[turn],prev=result(m)
- if(m.ids.some(id=>vote(id)==='D')){openPairs();return}
+ if(!hats&&m.ids.some(id=>vote(id)==='D')){openPairs();return}
  flipping=true;const v=choice(m,value)
  if(v!==prev){
   change(m.key,{duels:{v}},false)
@@ -554,7 +573,7 @@ function saveChoice(value){
 function showWinners(){
  let tally=new Map()
  for(const m of matches)if(result(m))for(const id of m.ids){
-  if(vote(id)==='D')continue
+  if(!hats&&vote(id)==='D')continue
   let v=tally.get(id)||[0,0]
   v[1]++;if([id,'both'].includes(result(m)))v[0]++
   tally.set(id,v)
@@ -575,7 +594,9 @@ function newPhotos(){
  if(page.open)page.close()
  if(all.some(x=>x.group==='next'))setGroup('next');else location.assign(location.pathname+'?set=next'+location.hash)
 }
-$('versus').onclick=openPairs
+$('otherPairs').onclick=()=>{win.close();openPairs(!bonus&&!hats)}
+$('versus').onclick=()=>openPairs(false)
+$('hatDuel').onclick=()=>openPairs('hats')
 $('shortlist').onclick=showWinners
 $('returnMatch').onclick=()=>win.close()
 $('toNew').onclick=$('freshStart').onclick=newPhotos
@@ -614,7 +635,7 @@ page.onkeydown=e=>{
 }
 
 async function init(){
- all=(await(await fetch('feed.json?pairs=1',{cache:'no-store'})).json()).items
+ all=(await(await fetch('feed.json?pairs=2',{cache:'no-store'})).json()).items
  let cached={}
  try{cached=JSON.parse(localStorage.getItem(key)||'{}');merge(cached);pending=!!cached.pending}catch{}
  for(const b of groups){
@@ -632,7 +653,7 @@ async function init(){
   if(!first&&!revision&&(group==='all'||group==='next')&&index===start&&!document.querySelector('dialog[open]'))go(Math.max(0,items.findIndex(x=>!done(x.id))))
  }
  else status('On device')
- if(requested==='pairs')openPairs()
+ if(requested==='hats')openPairs('hats');else if(requested==='pairs'||requested==='extras')openPairs(requested==='extras')
 }
 window.addEventListener('hashchange',()=>{
  const h=new URLSearchParams(location.hash.slice(1))
