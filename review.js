@@ -14,6 +14,7 @@ const defaults={votes:{v:''},notes:{all:'',shots:{}},ratings:{n:0},likes:{v:fals
 const vote=id=>state.votes[id]?.v||'',score=id=>state.ratings[id]?.n||0,note=id=>state.notes[id]?.all||''
 const badge=id=>{
  const row=all.find(x=>x.id===id)
+ if(row?.group==='flash')return 'Flash · '+number(id)
  if(row?.group==='test')return 'Shirt test '+(all.filter(x=>x.group==='test').findIndex(x=>x.id===id)+1)+'/5'
  if(row?.group==='edit')return 'Edit · '+number(id)
  return ''
@@ -275,7 +276,7 @@ zoom.querySelector('img').onclick=e=>{
  if(zoom.classList.toggle('detail'))zoom.scrollTo(zoom.scrollWidth*x-zoom.clientWidth/2,zoom.scrollHeight*y-zoom.clientHeight/2)
 }
 zoom.onclose=()=>zoom.querySelector('img').removeAttribute('src')
-const filters={All:()=>true,'Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
+const filters={All:()=>true,Flash:id=>all.find(x=>x.id===id)?.group==='flash','Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
 function list(){
  $('summary').textContent=all.filter(x=>score(x.id)).length+' of '+all.length+' rated · '+$('kept').textContent+' kept · '+all.filter(x=>vote(x.id)==='D').length+' killed'
  $('filters').replaceChildren();$('grid').replaceChildren()
@@ -321,7 +322,7 @@ window.onkeydown=e=>{
  const fn={ArrowDown:()=>go(index+1),ArrowUp:()=>go(index-1),k:()=>cast('K'),x:()=>cast('D'),l:()=>$('like').click(),a:()=>$('add').click(),n:()=>$('note').click(),u:undo}[e.key];if(fn){e.preventDefault();fn()}
 }
 async function init(){
- all=(await(await fetch('feed.json?fit=2',{cache:'no-store'})).json()).items
+ all=(await(await fetch('feed.json?flash=3',{cache:'no-store'})).json()).items
  let cached={}
  try{cached=JSON.parse(localStorage.getItem(key)||'{}');merge(cached);pending=!!cached.pending}catch{}
  for(const b of groups){
