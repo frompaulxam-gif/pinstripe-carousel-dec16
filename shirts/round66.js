@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),par=new URLSearchParams(location.hash.sl
 let aes,D,macro,i=0,pv=0,wide=false,votes={},busy=false,queued=false,timer,original=false
 const bytes=s=>Uint8Array.from(s.match(/../g),x=>parseInt(x,16)),dec=a=>new TextDecoder().decode(a)
 async function openBox(b){return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},aes,b.slice(12))}
-async function load(id){let r=await fetch(id+'.bin'+(id==='round66'?'?edition='+Date.now():''));if(!r.ok)throw Error();return openBox(new Uint8Array(await r.arrayBuffer()))}
+async function load(id){let r=await fetch(id+'.bin'+(id==='round66'||id==='round66-picks'?'?edition='+Date.now():''));if(!r.ok)throw Error();return openBox(new Uint8Array(await r.arrayBuffer()))}
 let blobs=new Map(),waiting=new Map()
 async function file(id){
  if(blobs.has(id))return blobs.get(id)
@@ -48,10 +48,10 @@ function setVote(k,v){votes[k]={...votes[k],...v,t:Math.max(Date.now(),1+(votes[
 function status(){
  let m=current();if(!m)return
  let n=pairs.filter(p=>votes[p.id]?.p).length
- $('progress').textContent=n+' / '+pairs.length
- $('fill').style.width=n/pairs.length*100+'%'
+ $('progress').textContent=reviewed()?'Reviewed':n+' / '+pairs.length
+ $('fill').style.width=reviewed()?'100%':n/pairs.length*100+'%'
  document.querySelectorAll('[data-p]').forEach(b=>{b.setAttribute('aria-pressed',votes[m.id]?.p===b.dataset.p);b.disabled=lock||(!detailsReady&&shown!==3)})
- $('next').textContent=votes[m.id]?.p?'Next ›':'Skip ›'
+ $('next').textContent=reviewed()?'Results':votes[m.id]?.p?'Next ›':'Skip ›'
  $('notes').textContent='Notes'+([m.a,m.b].some(n=>votes[m.d.id+'-'+A[n]]?.note)?' •':'')
  $('back').disabled=!historyStack.length&&at===0
 }
@@ -63,7 +63,10 @@ function score(d){
  let high=Math.max(...pts),wins=pts.flatMap((x,n)=>high&&x===high?[n]:[])
  return {pts,num,wins}
 }
-function nextFree(n){for(let j=0;j<pairs.length;j++){let k=(n+j)%pairs.length;if(!votes[pairs[k].id]?.p)return k}return -1}
+function skipped(p){return !votes[p.id]?.p&&selection?.skipped?.includes(p.id)}
+function available(p){return !votes[p.id]?.p&&!skipped(p)}
+function reviewed(){return !!selection?.skipped&&!pairs.some(available)}
+function nextFree(n){for(let j=0;j<pairs.length;j++){let k=(n+j)%pairs.length;if(available(pairs[k]))return k}return -1}
 function trimCache(){
  let used=new Set([...document.images].map(im=>im.dataset.h))
  for(let [h,u] of blobs){if(blobs.size<=14)break;if(used.has(h))continue;URL.revokeObjectURL(u);blobs.delete(h)}
@@ -202,7 +205,7 @@ function lineup(d,cloth=false){
  panel.append(el('h3','Full frames'))
  g=el('div',null,'grid');panel.append(g)
  d.takes.forEach((t,i)=>add(t.h,'Take '+A[i],null))
- if(score(d).num!==15){panel.append(el('p','Models and prompts appear here once you finish all 15 pairs.'));return}
+ if(!reviewed()&&score(d).num!==15){panel.append(el('p','Models and prompts appear here once you finish all 15 pairs.'));return}
  panel.append(el('h3','How they were made'))
  d.takes.forEach((t,i)=>{let det=el('details');det.append(el('summary','Take '+A[i]+' · '+t.model+' · '+t.size.join(' × ')),el('pre',t.prompt));panel.append(det)})
 }
@@ -264,7 +267,7 @@ function showPicks(){
  const seen=pairs.filter(m=>votes[m.id]?.p).length
  const saved=Object.values(votes).filter(v=>v.note?.trim()).length
  const line=el('div',null,'pickbar')
- line.append(el('span',seen+' / '+pairs.length+' pairs · '+saved+' notes'),btn('Swipe '+list.length+' photos',()=>swipePicks(0)))
+ line.append(el('span',(reviewed()?seen+' votes':seen+' / '+pairs.length+' pairs')+' · '+saved+' notes'),btn('Swipe '+list.length+' photos',()=>swipePicks(0)))
  panel.append(line)
  if(!selection)panel.append(el('p','Favourite data unavailable. Reload to see your full selection.'))
  if($('state').textContent!=='Synced')panel.append(el('p',$('state').textContent+' · Reopen your picks after syncing.'))
@@ -318,7 +321,7 @@ function swipePicks(index){
 }
 
 function results(){
- open('Round robin · '+pairs.filter(m=>votes[m.id]?.p).length+' / '+pairs.length)
+ open(reviewed()?'Round robin · Reviewed':'Round robin · '+pairs.filter(m=>votes[m.id]?.p).length+' / '+pairs.length)
  let free=nextFree(at);if(early)panel.append(el('p','Close-up round · The ten shirt rounds will follow here.'))
  if(free>=0)panel.append(btn('Continue voting ›',()=>{shut();go(free)}))
  panel.append(btn('Your picks',showPicks),btn('Preview carousel',()=>preview(0)),el('p','Your favourites and notes are included alongside completed winners. Each pick earns one point. Both gives each photo a point. Neither gives zero. A tied lead stays open for you.'))
@@ -330,7 +333,8 @@ function results(){
  if(!d.takes.length&&d.id!=='T04')continue
  if(!d.takes.length){panel.append(el('h3','8 · T04 · Original duffel retained'));continue}
  let {pts,num,wins}=score(d)
- panel.append(el('h3',d.slot+' · '+d.id+'   —   '+num+' / 15'))
+ panel.append(el('h3',d.slot+' · '+d.id+'   —   '+(reviewed()?num+' votes'+(num<15?' · '+(15-num)+' skipped':''):num+' / 15')))
+ if(reviewed()&&num<15)panel.append(btn('See all six models and prompts',()=>lineup(d)))
  if(num===15){
  let winner=wins.length===1?'Winner '+A[wins[0]]:wins.length?'Joint leaders '+wins.map(i=>A[i]).join(' + '):'No picks · original retained'
  panel.append(btn('See all six models and prompts',()=>lineup(d)));panel.append(el('p',winner+'   ·   '+Math.max(...pts)+' / 5 points'))
@@ -341,7 +345,7 @@ function results(){
  }
  if(num>0)panel.append(el('p',pts.map((x,i)=>A[i]+' '+x).join('   ·   ')))
  let det=el('details'),list=el('div',null,'list');det.append(el('summary','Review pairs'),list);panel.append(det)
- pairs.slice(d.start,d.start+15).forEach((p,j)=>{let v=votes[p.id]?.p;let b=btn((j+1)+' · '+A[p.a]+' vs '+A[p.b]+(v?' ✓ '+({a:A[p.a],b:A[p.b],both:'both',none:'neither'})[v]:''),()=>{shut();go(d.start+j)});list.append(b)})
+ pairs.slice(d.start,d.start+15).forEach((p,j)=>{let v=votes[p.id]?.p;let b=btn((j+1)+' · '+A[p.a]+' vs '+A[p.b]+(v?' ✓ '+({a:A[p.a],b:A[p.b],both:'both',none:'neither'})[v]:skipped(p)?' · Skipped':''),()=>{shut();go(d.start+j)});list.append(b)})
  }
 }
 function preview(j){
@@ -370,9 +374,9 @@ async function start(){
  if(!pairs[prev])prev=0
  let localStart=nextFree(prev)
  go(localStart<0?prev:localStart,false)
- $('groups').onchange=e=>{let n=+e.target.value,j=pairs.slice(n,n+15).findIndex(p=>!votes[p.id]?.p);go(n+Math.max(0,j))}
+ $('groups').onchange=e=>{let n=+e.target.value,j=pairs.slice(n,n+15).findIndex(available);go(n+Math.max(0,j))}
  for(let [s,id] of ['one','two','orig'].entries())on(id,()=>show(s))
- on('extra',()=>{let n=G[G.length-1].start;let j=pairs.slice(n,n+15).findIndex(p=>!votes[p.id]?.p);go(n+Math.max(0,j))})
+ on('extra',()=>{let n=G[G.length-1].start;let j=pairs.slice(n,n+15).findIndex(available);go(n+Math.max(0,j))})
  on('keeps',()=>{open('D6 · Saved keeps');let g=el('div',null,'grid');panel.append(g);for(let k of keeps)tile(g,k.h,k.id+(k.rating?' · '+k.rating+'/10':''),null,()=>full(k.h,k.id,()=>$('keeps').click()));panel.append(el('p','Already kept. These two photos are outside the new vote.'))})
  on('crop',()=>{fit=!fit;show(side)})
  on('inspect',()=>enlarge(-1))
@@ -384,7 +388,7 @@ async function start(){
  on('back',()=>go(historyStack.length?historyStack.pop():Math.max(0,at-1),false))
  on('next',()=>{let n=nextFree(at+1);if(n===at||n<0)results();else go(n)})
  on('sync',sync)
- on('rules',()=>{open('How to vote');for(let s of ['Ten shirt photos and a close-up. Three OpenAI and three Antigravity takes per round. Each take faces the other five once. That makes 15 pairs per photo and 165 in total. The solo duffel stays at slide 8.','Swipe between photos or compare the four flap details under the voting buttons. Pick 1 or 2 for one point, Both for one point each or Neither for zero. Skip leaves the pair open. Back lets you change a vote.','Original shows the source photo. Tap any flap to enlarge it below the photo. Tap it again to close. All flaps shows every take with the real shirt. Notes follow each photo.','Results shows your scores and every pair. Select a tied leader for your preview. Unfinished slides show the originals. Wait for Synced before switching devices.'])panel.append(el('p',s))})
+ on('rules',()=>{open('How to vote');for(let s of ['Ten shirt photos and a close-up. Three OpenAI and three Antigravity takes per round. Each take faces the other five once. That makes 15 pairs per photo and 165 in total. The solo duffel stays at slide 8.','Swipe between photos or compare the four flap details under the voting buttons. Pick 1 or 2 for one point, Both for one point each or Neither for zero. Skipped comparisons carry no points. Back lets you change a vote.','Original shows the source photo. Tap any flap to enlarge it below the photo. Tap it again to close. All flaps shows every take with the real shirt. Notes follow each photo.','Results shows your scores and every pair. Select a tied leader for your preview. Unselected slides show the originals. Wait for Synced before switching devices.'])panel.append(el('p',s))})
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pick(b.dataset.p))
  on('export',()=>{let u=URL.createObjectURL(new Blob([JSON.stringify({votes,comparison:comparison(),rounds:G.map(d=>({id:d.id,...score(d)}))},null,2)],{type:'application/json'}));let a=el('a');a.href=u;a.download='Venture-rounds.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)})
  document.onkeydown=e=>{if(modal.open)return;if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft'||e.key==='1')show(0);if(e.key==='ArrowRight'||e.key==='2')show(1)}
@@ -398,7 +402,8 @@ async function start(){
   if([...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('')===data.scope)selection=data
  }).catch(()=>{})
  await Promise.all([sync(),restore])
- if(new URLSearchParams(location.search).get('view')==='picks'&&!modal.open&&at===first){showPicks();return}
+ status()
+ if((reviewed()||new URLSearchParams(location.search).get('view')==='picks')&&!modal.open&&at===first){showPicks();return}
  if(first===at&&shown!==3&&expanded<0&&!modal.open&&votes[pairs[first].id]?.p){let n=nextFree(first);if(n>=0)go(n,false);else results()}
 }
 start().catch(()=>{$('match').textContent='Reopen the full private review link.';$('state').textContent='Unable to load'})
