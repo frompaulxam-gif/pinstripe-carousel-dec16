@@ -57,7 +57,7 @@ function breakdown(){
  const pool=all.filter(x=>scopeReal==='all'||x.group===scopeReal)
  const scores=pool.map(x=>score(x.id)).filter(Boolean)
  const count=pool.filter(x=>tagged(x.id)).length
- $('totals').textContent=count+' of '+pool.length+' tagged · '+(scores.length? (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+'/10 from '+scores.length+' scores':'No scores yet')
+ $('totals').textContent=count+' of '+pool.length+' tagged · '+(scores.length? (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+'/10 from '+scores.length+(scores.length===1?' score':' scores'):'No scores yet')
  const table=$('breakdown');table.replaceChildren()
  for(let h of ['Category','✓ Real','× Off','Real %'])table.append(node('b',h))
  for(let f of parts){
@@ -81,9 +81,9 @@ function breakdown(){
   ex.append(t)
  }
  const tests=$('tests');tests.replaceChildren()
- const sets=[...new Set(pool.map(x=>x.series).filter(Boolean))]
+ const sets=[...new Set(pool.map(x=>x.series).filter(Boolean))].sort()
  if(sets.length){
-  tests.append(node('h3','Compare the study'),node('p','Each set varies one part of the shot. Score every photo in a set to reveal the treatments.'))
+  tests.append(node('h3','Compare the study'),node('p','Each trio focuses on one change. Score, mark Overall or kill each shot to reveal the treatments.'))
   for(const set of sets){
    let xs=pool.filter(x=>x.series===set),rated=xs.filter(x=>score(x.id)||vote(x.id)==='D'||mark(x.id,'overall'))
    const d=node('details'),head=node('summary','Set '+set+' · '+rated.length+'/'+xs.length+' reviewed')
@@ -93,7 +93,8 @@ function breakdown(){
    for(let x of xs){
     let r=node('div');r.className='condition'
     let desc=node('div'),marks=parts.filter(f=>mark(x.id,f)).map(f=>aspects[f]+(mark(x.id,f)===1?' ✓':' ×'))
-    desc.append(node('b',done?x.condition:'Photo '+number(x.id)),node('p',marks.join(' · ')||'No tags'))
+    if(score(x.id))marks.unshift(score(x.id)+'/10');if(vote(x.id))marks.push(label[vote(x.id)])
+    desc.append(node('b','Photo '+number(x.id)+(done?' · '+x.condition:'')),node('p',marks.join(' · ')||'No tags'))
     r.append(reviewThumb(x),desc);d.append(r)
    }
    tests.append(d)
@@ -122,7 +123,7 @@ const badge=id=>{
  if(row?.group==='edit')return 'Edit · '+number(id)
  return ''
 }
-const label={K:'Keep',D:'Kill','':''},idAt=i=>items[i]?.id,done=id=>!!(score(id)||vote(id)),kept=id=>vote(id)==='K'
+const label={K:'Keep',D:'Kill','':''},idAt=i=>items[i]?.id,done=id=>!!(score(id)||vote(id)||mark(id,'overall')),kept=id=>vote(id)==='K'
 const photo=id=>'media/'+id+'.webp',unrated=id=>!score(id)&&vote(id)!=='D'
 const fmt=i=>String(i+1).padStart(2,'0')
 const number=id=>fmt(all.findIndex(x=>x.id===id))
@@ -428,7 +429,7 @@ window.onkeydown=e=>{
  const fn={ArrowDown:()=>go(index+1),ArrowUp:()=>go(index-1),k:()=>cast('K'),x:()=>cast('D'),l:()=>$('like').click(),a:()=>$('add').click(),n:()=>$('note').click(),u:undo}[e.key];if(fn){e.preventDefault();fn()}
 }
 async function init(){
- all=(await(await fetch('feed.json?study=4',{cache:'no-store'})).json()).items
+ all=(await(await fetch('feed.json?study=5',{cache:'no-store'})).json()).items
  let cached={}
  try{cached=JSON.parse(localStorage.getItem(key)||'{}');merge(cached);pending=!!cached.pending}catch{}
  for(const b of groups){
