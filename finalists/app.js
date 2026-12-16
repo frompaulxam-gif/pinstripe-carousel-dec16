@@ -37,6 +37,22 @@ function addBtn(id){let n=order().indexOf(id);return btn(n<0?'+ Add':'✓ Slide 
 function image(id,label='',lazy=false){
  let b=btn('',()=>openPhoto(id),'photo'),img=el('img');img.alt='Open '+id;if(lazy)img.loading='lazy';img.src=photos[id].src;b.append(img,el('i',label||id));return b
 }
+const modelByPhoto={"P08": "oa", "P14": "oa", "C06": "oa", "P16": "oa", "P17": "oa", "C41": "oa", "P23": "oa", "C13": "oa", "C22": "cleanup", "C03": "oa", "C02": "oa", "C07": "oa", "C20": "repair", "C24": "oa", "C27": "flow", "C57": "oa", "C70": "ag", "C72": "ag", "C76": "ag", "C77": "ag", "C87": "ag", "C117": "oa", "C145": "oa", "C151": "oa", "T02": "flow", "T04": "cli", "T09": "oa", "T10": "flow", "T15": "flow", "T17": "flow", "S05": "flow", "S06": "flow", "S10": "flow", "S19": "flow", "W08": "flow"}
+const models={
+ oa:['GPT Image','OpenAI','OpenAI GPT Image. The file identifies the model family without a version number.'],
+ flow:['Nano Banana Pro','Google Flow','Nano Banana Pro via Google Flow. Confirmed in the generation record.'],
+ ag:['Nano Banana','Antigravity','Nano Banana via Antigravity. Gemini 4 Neon High directed the generation. The exact image model version was not recorded.'],
+ cli:['Nano Banana','Antigravity','Nano Banana via Antigravity CLI. The exact image model version was not recorded.'],
+ repair:['Nano Banana Pro + GPT Image','Flow + OpenAI','Nano Banana Pro via Google Flow, followed by a GPT Image edit to correct the pocket embroidery.'],
+ cleanup:['GPT Image','OpenAI · edited','OpenAI GPT Image with a cleanup pass on the background. The exact model version was not recorded.']
+}
+function modelLabel(id,detail=false){
+ let [model,tool,desc]=models[modelByPhoto[id]]
+ let x=el('div','','modelLabel'+(detail?' modelDetail':''));x.dataset.modelFor=id
+ if(detail)x.textContent=desc
+ else x.append(el('b',model),el('span',tool))
+ x.title=desc;return x
+}
 function historyText(id){
  let p=photos[id],h=el('div','','history'),parts=[]
  if(p.keep)parts.push('Kept');if(p.save)parts.push('Saved back');if(p.rank)parts.push('1st of 3');if(p.score)parts.push(p.score+'/10')
@@ -51,7 +67,7 @@ function openPhoto(id,slide=false){
  closeView()
  let p=photos[id];view.replaceChildren();let a=image(id,id),img=a.firstChild
  a.onclick=()=>{a.classList.toggle('large');a.classList.toggle('photo')}
- view.append(a,historyText(id))
+ view.append(a,modelLabel(id,true),historyText(id))
  for(let h of p.history){let s=el('p',[h.title,h.keep?'Keep':'',h.rank?'First place':'',h.like?'Like':'',h.score?h.score+'/10':''].filter(Boolean).join(' · '));if(h.note)s.append(el('div','“'+h.note+'”'));view.append(s)}
  let note=el('textarea');note.maxLength=400;note.placeholder='Carousel note for '+id;note.value=val('note-'+id)||'';note.oninput=()=>record('note-'+id,note.value)
  view.append(note);show()
@@ -62,7 +78,7 @@ function stats(id){let ms=matches.filter(m=>m.ids.includes(id)),n=0,w=0,b=0,l=0
 function rank(list){return list.map(stats).sort((a,b)=>b.points-a.points||b.w-a.w||(photos[b.id].score||0)-(photos[a.id].score||0))}
 function card(id,duel=false,j=0){
  let box=el('article','','card'+(j===focus?' show':'')),row=el('div','','row')
- box.append(image(id,(duel?(j?'B  ·  ':'A  ·  '):'')+id,!duel),historyText(id))
+ box.append(image(id,(duel?(j?'B  ·  ':'A  ·  '):'')+id,!duel),modelLabel(id),historyText(id))
  if(duel){let m=matches[index],v=answer(m)
  row.append(btn(j?'Pick B':'Pick A',()=>vote(id),'pick '+(v===id||v==='both'?'on':'')))}
  else{let st=stats(id);if(st.n)box.append(el('div',st.points+'/'+(st.total*2)+' pts · '+st.w+' won · '+st.b+' both','results'))
@@ -108,8 +124,8 @@ function frameToggle(deckNode){
 let previewDeck
 function previewOrder(id,ids=order(),sample=false){
  closeView();let heading=el('div','','previewTitle'),label=el('b'),action=el('span')
- previewDeck=deck(ids,ids.indexOf(id),n=>{label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+ids[n];action.replaceChildren(noteButton(ids[n],()=>previewOrder(ids[n],ids,sample)))},true)
- heading.append(btn('All slides',()=>overview(ids,sample)),label,action,frameToggle(previewDeck));view.append(heading,previewDeck);show();previewDeck.begin()
+ let origin=el('div','','previewModel');previewDeck=deck(ids,ids.indexOf(id),n=>{origin.replaceChildren(modelLabel(ids[n]));label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+ids[n];action.replaceChildren(noteButton(ids[n],()=>previewOrder(ids[n],ids,sample)))},true)
+ heading.append(btn('All slides',()=>overview(ids,sample)),label,action,frameToggle(previewDeck));view.append(heading,previewDeck,origin);show();previewDeck.begin()
 }
 function pair(){
  let m=matches[index],v=answer(m),played=count(),root=el('section','','matchview'),panel=el('div','','choices')
@@ -122,7 +138,7 @@ function pair(){
   if(p.keep)parts.push('Kept');if(p.rank)parts.push('1st of 3');if(p.score)parts.push(p.score+'/10');if(p.win)parts.push(p.win+(p.win===1?' win':' wins'));if(p.save)parts.push('Saved back')
   info.append(a,el('span',parts.join(' · ')));let edits=el('div','','editBtns');edits.append(noteButton(id),addBtn(id));caption.replaceChildren(info,edits)
   pick.textContent=(v===id?'✓ Picked ':'Pick slide ')+(j+1)
-  s.textContent=v?'Chosen · '+(v==='both'?'Both':v==='none'?'Neither':'Slide '+(m.ids.indexOf(v)+1)): 'Swipe between slides'
+  meta.querySelector('.modelLabel')?.remove();meta.append(modelLabel(id));s.textContent=v?'Chosen · '+(v==='both'?'Both':v==='none'?'Neither':'Slide '+(m.ids.indexOf(v)+1)): 'Swipe between slides'
  }
  currentDeck=deck(m.ids,slideIndex,update)
  bar.append(frameToggle(currentDeck))
@@ -134,13 +150,13 @@ function pair(){
 }
 function gallery(edit){
  let filters=['All','Keeps','Match wins','First places','Saved back','With notes'];if(edit)filters=['Picked this round','Group leaders','All','Keeps','In carousel','With notes']
- let current=filters.includes(filter)?filter:filters[0]
+ filters.push('OpenAI','Google Flow','Antigravity');let current=filters.includes(filter)?filter:filters[0]
  let options=select('Filter photos',filters.map(k=>[k,k]),current,v=>{filter=v;render()})
  let bar=el('div','','bar');bar.append(options,el('span',edit?'Win 2 pts · Both 1 each':'24 Keeps · 14 match winners'));main.append(bar)
  for(let [name,ids] of Object.entries(groups)){
  let res=rank(ids),best=res[0],remaining=matches.filter(x=>x.name===name&&!done(x)).length
  let list=edit?res.map(r=>r.id):ids
- list=list.filter(id=>({'All':true,'Picked this round':stats(id).points>0,'With notes':!!val('note-'+id)?.trim(),'Keeps':photos[id].keep,'Match wins':!!photos[id].win,'First places':photos[id].rank,'Saved back':photos[id].save,'In carousel':order().includes(id),'Group leaders':best.points&&stats(id).points===best.points})[current])
+ list=list.filter(id=>({'OpenAI':['oa','repair','cleanup'].includes(modelByPhoto[id]),'Google Flow':['flow','repair'].includes(modelByPhoto[id]),'Antigravity':['ag','cli'].includes(modelByPhoto[id]),'All':true,'Picked this round':stats(id).points>0,'With notes':!!val('note-'+id)?.trim(),'Keeps':photos[id].keep,'Match wins':!!photos[id].win,'First places':photos[id].rank,'Saved back':photos[id].save,'In carousel':order().includes(id),'Group leaders':best.points&&stats(id).points===best.points})[current])
  if(!list.length)continue
  let section=el('section'),title=el('div','','row')
  title.append(el('h2',name),btn(remaining?remaining+' left ›':'Review ›',()=>{tab='match';jump(matches.findIndex(m=>m.name===name&&(!remaining||!done(m))))}))
@@ -159,7 +175,7 @@ function noteButton(id,back=null){
 function editNote(id,back){
  closeView();let p=photos[id],head=el('div','','noteHeading'),thumb=el('img'),text=el('textarea'),summary=el('div')
  view.className='noteView';thumb.src=p.src;thumb.alt=id
- summary.append(el('h2','Notes · '+id),historyText(id));head.append(thumb,summary)
+ summary.append(el('h2','Notes · '+id),modelLabel(id),historyText(id));head.append(thumb,summary)
  let old=p.history.filter(h=>h.note)
  view.append(head)
  old.forEach(h=>view.append(el('p',h.title+' · '+h.note,'earlier')))
@@ -184,7 +200,7 @@ function overview(ids=order(),sample=false){
  grid.dataset.ratio=ratio
  active.forEach((id,i)=>{
   let fig=el('figure'),pic=image(id,(i?i+1:'Cover')+' · '+id)
-  pic.onclick=()=>previewOrder(id,active,sample);fig.append(pic,noteButton(id,()=>overview(active,sample)));grid.append(fig)
+  pic.onclick=()=>previewOrder(id,active,sample);fig.append(pic,modelLabel(id),noteButton(id,()=>overview(active,sample)));grid.append(fig)
  })
  view.append(bar,sub,grid)
  if(sample&&!order().length)view.append(btn('Use these 7 as my draft',useSuggested,'useDraft'))
@@ -207,7 +223,7 @@ function carousel(){
    for(let step of [-1,1]){let b=btn(step<0?'←':'→',()=>{let arr=[...a];arr.splice(j,1);arr.splice(j+step,0,id);setOrder(arr)});b.disabled=!a[j+step];b.setAttribute('aria-label',(step<0?'Earlier ':'Later ')+id);row.append(b)}
    row.append(btn('Remove',()=>add(id)));box.append(noteButton(id))
   }
-  box.append(row)
+  box.insertBefore(modelLabel(id),box.querySelector('.notesBtn'));box.append(row)
   if(val('note-'+id)?.trim())box.append(el('p',val('note-'+id),'inlineNote'))
   grid.append(box)
  })

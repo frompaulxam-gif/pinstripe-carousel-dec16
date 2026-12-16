@@ -103,3 +103,15 @@ textarea{width:100%;background:var(--panel);color:white;border:0;padding:12px;fo
 #view .whole .photo img{height:auto;min-height:0;aspect-ratio:4/5}
 #view .whole[data-ratio="3:4"] .photo img{aspect-ratio:3/4}
 @media(max-width:760px){.whole{max-width:min(100%,max(250px,calc((100dvh - 283px) * .8)))}}
+
+.modelLabel{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 7px;font-size:13px;line-height:1.35;color:#c4ccc5;margin:7px 0 2px;overflow-wrap:anywhere}
+.modelLabel b{font-weight:580;color:#edf1eb}.modelLabel span{color:#afb9b0;font-size:12px}
+.modelDetail{font-size:14px;margin-top:14px}
+.previewModel .modelLabel,.whole .modelLabel{justify-content:center}
+.previewModel .modelLabel{margin:0 0 9px}
+#view:has(.previewModel) .deck{--h:calc(100dvh - 180px)}
+.whole .modelLabel{display:block;font-size:12px;margin-top:5px}
+.whole .modelLabel span{display:block;font-size:11px}
+.whole{max-width:min(100%,calc((100dvh - 364px) * 1.6))}
+@media(max-width:820px){.pairmeta .modelLabel{order:1;margin:0;justify-content:center;font-size:12px}.matchview .deck{--h:max(330px,calc(100dvh - 290px - env(safe-area-inset-bottom)))}}
+@media(max-width:760px){.whole{max-width:min(100%,max(245px,calc((100dvh - 370px) * .8)))}.whole .modelLabel{font-size:11px}.whole .modelLabel span{font-size:10px}.whole .notesBtn{padding:4px}.slides .modelLabel,.grid .modelLabel{font-size:12px}}
