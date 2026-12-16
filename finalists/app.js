@@ -95,7 +95,7 @@ function image(id,label='',lazy=false){
 }
 const modelByPhoto={D01:'camera',"P08": "oa", "P14": "oa", "C06": "oa", "P16": "oa", "P17": "oa", "C41": "oa", "P23": "oa", "C13": "oa", "C22": "cleanup", "C03": "oa", "C02": "oa", "C07": "oa", "C20": "repair", "C24": "oa", "C27": "flow", "C57": "oa", "C70": "ag", "C72": "ag", "C76": "ag", "C77": "ag", "C87": "ag", "C117": "oa", "C145": "oa", "C151": "oa", "T02": "flow", "T04": "cli", "T09": "oa", "T10": "flow", "T15": "flow", "T17": "flow", "S05": "flow", "S06": "flow", "S10": "flow", "S19": "flow", "W08": "flow"}
 const models={
- camera:['Original photograph','Shirt detail','Original photograph · Venture embroidery · 2160 × 2700'],
+ camera:['Real shirt photo','Antigravity · walnut','The walnut comes from Antigravity Desktop. The original product photograph supplies the shirt and embroidery.'],
  oa:['GPT Image','OpenAI','OpenAI GPT Image. The file identifies the model family without a version number.'],
  flow:['Nano Banana Pro','Google Flow','Nano Banana Pro via Google Flow. Confirmed in the generation record.'],
  ag:['Nano Banana','Antigravity','Nano Banana via Antigravity. Gemini 4 Neon High directed the generation. The exact image model version was not recorded.'],
@@ -185,6 +185,7 @@ function previewOrder(id,ids=order(),sample=false){
  previewDeck=deck(ids,ids.indexOf(id),n=>{
   let key=ids[n]
   origin.replaceChildren(modelLabel(key),scoreLabel(key))
+  if(recipeIDs.includes(key))origin.append(btn('How it was made',()=>making(key,()=>previewOrder(key,ids,sample)),'methodBtn'))
   label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+key
   action.replaceChildren(noteButton(key,()=>previewOrder(key,ids,sample)))
   if(sample==='detail'){
@@ -285,6 +286,7 @@ function overview(ids=order(),sample=false,focusAt=-1){
    if(order().includes(id))add(id)
    overview(order());modal.scrollTop=y
   },'cut'))
+  if(recipeIDs.includes(id))controls.append(btn('Method',()=>making(id,()=>overview(active,sample,i))))
   fig.append(pic,el('b',captions[id]||id),scoreLabel(id),modelLabel(id),controls);grid.append(fig)
  })
  view.append(bar,sub,grid)
@@ -300,6 +302,7 @@ function carousel(){
  let tools=el('div','','previewTools')
  let swipe=btn('Swipe preview',()=>previewOrder(a[0],a));swipe.disabled=!a.length
  tools.append(btn('Preview whole carousel',()=>overview(a),'primary'),swipe)
+ tools.append(btn('How it was made',()=>making()))
  if(!a.includes(DETAIL)&&photos[DETAIL].src)tools.append(btn('Try close-up',tryDetail))
  let un=undoButton();if(un)tools.append(un)
  top.append(tools)
@@ -308,6 +311,7 @@ function carousel(){
   let box=el('article'),row=el('div','','row'),img=image(id,(j?j+1:'Cover')+' · '+id,j>5)
   img.onclick=()=>previewOrder(id,a)
   box.append(img,el('b',captions[id]||id),scoreLabel(id),modelLabel(id),noteButton(id))
+  if(recipeIDs.includes(id))box.append(btn('How it was made',()=>making(id),'methodBtn'))
   for(let step of [-1,1]){let b=btn(step<0?'←':'→',()=>{let arr=[...a];arr.splice(j,1);arr.splice(j+step,0,id);setOrder(arr)});b.disabled=!a[j+step];b.setAttribute('aria-label',(step<0?'Earlier ':'Later ')+id);row.append(b)}
   row.append(btn('Remove',()=>add(id)));box.append(row)
   if(val('note-'+id)?.trim())box.append(el('p',val('note-'+id),'inlineNote'))
@@ -342,18 +346,46 @@ function render(){
  main.append(el('h1','Your past picks'),el('p','35 photos from earlier rounds. Keeps, matchup wins and first places overlap. Tap a photo for earlier notes and scores.'));gallery(false)}
 }
 function help(){view.replaceChildren(el('h1','Pick your carousel'),el('p','Each photo faces every other photo in its group once. Six earlier decisions are filled in, leaving 49 new comparisons. You can revisit any of them without changing the earlier review.'),el('p','Swipe left or right, then pick the slide on screen for two points. Both gives one each. Neither gives zero. Tap the crop button to switch between 4:5, 3:4 and Full. Skip leaves the pair undecided. A tap on a photo opens the full frame, previous notes and a place to add a new note.'),el('p','Kept means you shortlisted it. Wins and Both refer to the earlier round robin. First of three means it won its blind test. A score alone never counts as a Keep.'),el('p','Add puts a photo in your draft. Under Carousel, use the arrows to move it, tap the cover to preview, then save your order. Remove only changes your draft. No photos will be posted.'));show()}
+const recipeIDs=["C117", "S05", "C07", "C22", "S19", "C145", "S06", "T04", "C76", "C72", "C77"]
+let recipeKey,recipes
+async function making(id,back){
+ closeView()
+ const host=el('div','','production')
+ view.append(host);host.append(el('p','Loading production notes…'));show()
+ try{
+  if(!recipes){
+   const packet=new Uint8Array(await (await fetch('making.bin')).arrayBuffer())
+   recipes=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},recipeKey,packet.slice(12))))
+  }
+  if(!host.isConnected)return
+  if(!recipeIDs.includes(id))id=recipeIDs[0]
+  const r=recipes[id],head=el('div','','methodHead'),info=el('div'),frame=el('div'),pic=el('img'),zoom=el('img')
+  head.append(btn('Back',back||(()=>modal.close())),select('Production record',recipeIDs.map(k=>[k,k+' · '+recipes[k].title]),id,k=>making(k,back)))
+  pic.src=zoom.src=photos[id].src;pic.alt=r.title;zoom.alt=id==='T04'?'Leather detail':'Shirt detail';zoom.className='stitches';zoom.style.objectPosition=r.pos.join('% ')+'%'
+  frame.append(pic)
+  info.append(el('small','HOW IT WAS MADE'),el('h2',r.title),modelLabel(id),el('p',r.width+' × '+r.height+' px · original'),el('p',r.method),zoom,el('h3',id==='T04'?'Keep unchanged':'Shirt check'),el('p',r.check))
+  function section(label,txt,inputs){
+   let d=el('details'),summary=el('summary',label),copy=btn('Copy text',async()=>{try{await navigator.clipboard.writeText(txt);copy.textContent='Copied'}catch{let range=document.createRange();range.selectNodeContents(body);getSelection().removeAllRanges();getSelection().addRange(range);copy.textContent='Text selected'}}),body=el('p',txt)
+   d.append(summary,el('b',inputs),body,copy);info.append(d)
+  }
+  r.steps.forEach((s,i)=>section((i+1)+' · '+s.title,s.prompt,s.inputs.map((v,j)=>(j+1)+'. '+v).join('   /   ')))
+  if(r.correction)section('Proposed shirt edit',r.correction,'1. Selected photo   /   2. C1645-f00938.jpg   /   3. Embroidery.jpg')
+  host.replaceChildren(head,frame,info);modal.scrollTop=0
+ }catch{host.replaceChildren(el('p','The production notes could not load.'),btn('Retry',()=>making(id,back)))}
+}
+
 async function start(){
  if(!/^[a-f0-9]{32}$/.test(room))throw Error()
  let bytes=new Uint8Array(await (await fetch('picks.bin')).arrayBuffer()),key=await crypto.subtle.importKey('raw',Uint8Array.from(params.get('k').match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
  let plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
  ;({photos,groups,past}=JSON.parse(new TextDecoder().decode(plain)))
- photos[DETAIL]={src:'',history:[]}
+ recipeKey=key;photos[DETAIL]={src:'',history:[]}
  const loadDetail=async()=>{
-  let response=await fetch('detail.bin',{signal:AbortSignal.timeout(25000)})
+  let response=await fetch('walnut.bin',{signal:AbortSignal.timeout(25000)})
   if(!response.ok)throw Error()
   let packet=new Uint8Array(await response.arrayBuffer())
   let original=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},key,packet.slice(12))
-  photos[DETAIL].src=URL.createObjectURL(new Blob([original],{type:'image/jpeg'}))
+  photos[DETAIL].src=URL.createObjectURL(new Blob([original],{type:'image/png'}))
  }
  let detailReady=loadDetail().then(()=>true,()=>false)
  for(let [name,list] of Object.entries(groups))for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
@@ -371,6 +403,7 @@ async function start(){
  ready=true;let n=nextOpen(-1);if(n<0)tab='edit';else index=n;render()
  if(!photos[DETAIL].src)detailReady.then(ok=>{if(ok&&tab==='edit'&&!modal.open)render()})
  if(target==='detail')tryDetail()
+ if(target==='making')making(new URLSearchParams(location.search).get('photo'))
  if(target==='whole')overview(order())
  if(target==='seven')overview(suggestion,true)
  if(target==='results')main.querySelector('.leaders')?.scrollIntoView({block:'center'})

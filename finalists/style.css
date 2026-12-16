@@ -140,3 +140,13 @@ textarea{width:100%;background:var(--panel);color:white;border:0;padding:12px;fo
 
 .trim button.primary,.overviewSub button.primary{background:var(--green);color:#152212}
 .whole .results:has(+ [data-model-for=D01]){font-size:11px}
+
+.methodBtn{border:0;background:transparent;color:var(--green);padding:3px 0;text-decoration:underline;font-size:14px;min-height:28px}
+#view:has(.previewModel .methodBtn) .deck{--h:calc(100dvh - 269px)}
+.production{display:grid;gap:20px;grid-template-columns:1fr 1fr;overflow-wrap:anywhere;padding:12px 0 28px}
+.production>*{min-width:0}.production img{width:100%;display:block}.production .stitches{height:225px;object-fit:none;background:#111}
+.production p{margin:10px 0 16px;color:#d5d9d6;white-space:pre-line;line-height:1.55}.production h2{margin:5px 0}.production h3{margin-bottom:0}
+.production details{border-top:1px solid var(--rule);padding:13px 0}.production summary{cursor:pointer;color:var(--green);line-height:1.5}.production details b{display:block;margin-top:12px;font-size:13px}
+.methodHead{grid-column:1/-1;display:flex;gap:12px;position:sticky;top:58px;background:var(--bg);padding:6px 0;z-index:2}.methodHead select{min-width:0;flex:1}
+.whole .trim{flex-wrap:wrap}
+@media(max-width:680px){.production{grid-template-columns:100%;gap:10px}.production>div:nth-child(2) img{height:40dvh;object-fit:contain}.production .stitches{height:175px}.production>div:nth-child(3){padding-inline:6px}}
