@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101113"><meta name="referrer" content="no-referrer"><title>Venture · Blind lighting review</title><link rel="stylesheet" href="style.css"></head>
+<body><header><strong>Venture</strong><select id="jump" aria-label="Jump to photo"></select><span id="status" role="status">Local</span><button id="results">Results</button><button id="help" aria-label="How to vote">?</button><i id="progress"></i></header>
+<main><aside id="score" aria-label="Realism score"><small>Realism</small></aside>
+<button id="hero" aria-label="Zoom photo"><img id="photo"><span id="label"></span></button>
+<aside id="actions"><button id="like"><b>♡</b>Like</button><button id="add"><b>＋</b>Add</button><button id="keep"><b>✓</b>Keep</button><button id="kill"><b>×</b>Kill</button><button id="notes"><b>✎</b>Notes</button></aside></main>
+<footer><small id="guide">Tap once for ✓ Real · twice for × Off · again to clear</small><section id="tags"></section><section id="tray" hidden></section>
+<nav><button id="prev" aria-label="Previous photo">‹ Back</button><button id="undo">Undo</button><button id="skip">Skip</button><button id="next" class="cta">Next ›</button></nav></footer>
+<dialog id="editor"><div class="bar"><h2 id="noteTitle"></h2><button onclick="this.closest('dialog').close()">Done</button></div><textarea id="note" maxlength="450" placeholder="What worked? What gave it away?"></textarea></dialog>
+<dialog id="zoom"><button id="closeZ" onclick="this.closest('dialog').close()">Close</button><img alt="Tap to magnify" id="big"></dialog>
+<dialog id="summary"><div class="bar"><h2>Lighting review</h2><button id="closeR" onclick="this.closest('dialog').close()">Close</button></div><div id="report"></div></dialog>
+<dialog id="guidebook"><div class="bar"><h2>How to vote</h2><button onclick="this.closest('dialog').close()">Close</button></div>
+<p>Score realism from 1 to 10. A 10 could pass for a real shoot. Tap the same score again to clear it.</p><p><b>Like</b> saves a realism reference. <b>Keep</b> shortlists a grid post. <b>Add</b> puts it in your carousel. <b>Kill</b> rejects the shot. Each choice stays separate from your score.</p><p>Tap a detail once for real, twice for off and again to clear. Leave anything you cannot see blank.</p><p>Tap the image to zoom. Swipe up or use the arrow keys to move. Press 0 for 10. Skip leaves the score blank. Review all 48 before revealing the workflows.</p><p>Use the full review link to sync across devices. Export your votes from Results for a local copy.</p></dialog>
+<script src="lineup.js"></script><script src="test.js"></script></body></html>
