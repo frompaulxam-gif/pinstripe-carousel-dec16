@@ -12,6 +12,12 @@ const order=()=>all.map(i=>i.id).filter(added).sort((a,b)=>pos(a)-pos(b)||state.
 let selected='',stripSig='',seqSig=''
 const defaults={votes:{v:''},notes:{all:'',shots:{}},ratings:{n:0},likes:{v:false},cart:{v:false,position:0}}
 const vote=id=>state.votes[id]?.v||'',score=id=>state.ratings[id]?.n||0,note=id=>state.notes[id]?.all||''
+const badge=id=>{
+ const row=all.find(x=>x.id===id)
+ if(row?.group==='test')return 'Shirt test '+(all.filter(x=>x.group==='test').findIndex(x=>x.id===id)+1)+'/5'
+ if(row?.group==='edit')return 'Edit · '+number(id)
+ return ''
+}
 const label={K:'Keep',D:'Kill','':''},idAt=i=>items[i]?.id,done=id=>!!(score(id)||vote(id)),kept=id=>vote(id)==='K'
 const photo=id=>'media/'+id+'.webp',unrated=id=>!score(id)&&vote(id)!=='D'
 const fmt=i=>String(i+1).padStart(2,'0')
@@ -178,6 +184,8 @@ function jump(id){
 function paint(){
  const id=idAt(index);if(!id)return
  const n=items.filter(i=>done(i.id)).length
+ $('tag').hidden=!badge(id)
+ $('tag').textContent=badge(id)
  $('counter').textContent=fmt(index)+' / '+items.length
  $('kept').textContent=all.filter(i=>kept(i.id)).length
  $('bar').firstElementChild.style.width=(100*n/items.length)+'%'
@@ -267,7 +275,7 @@ zoom.querySelector('img').onclick=e=>{
  if(zoom.classList.toggle('detail'))zoom.scrollTo(zoom.scrollWidth*x-zoom.clientWidth/2,zoom.scrollHeight*y-zoom.clientHeight/2)
 }
 zoom.onclose=()=>zoom.querySelector('img').removeAttribute('src')
-const filters={All:()=>true,Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
+const filters={All:()=>true,'Shirt tests':id=>all.find(x=>x.id===id)?.group==='test',Liked:liked,Kept:kept,Carousel:added,Killed:id=>vote(id)==='D',Unrated:unrated,Undecided:id=>!vote(id),Notes:id=>!!note(id).trim()}
 function list(){
  $('summary').textContent=all.filter(x=>score(x.id)).length+' of '+all.length+' rated · '+$('kept').textContent+' kept · '+all.filter(x=>vote(x.id)==='D').length+' killed'
  $('filters').replaceChildren();$('grid').replaceChildren()
@@ -282,7 +290,7 @@ function list(){
   img.src='thumbs/'+id+'.jpg';img.loading='lazy';img.alt=''
   n.textContent=score(id)?score(id)+'/10':'';cap.append(fmt(i)+(note(id).trim()?' •':''),n)
   b.append(img,cap)
-  const marks=[label[vote(id)],liked(id)?'Like':'',added(id)?'#'+(order().indexOf(id)+1):''].filter(Boolean)
+  const marks=[badge(id),label[vote(id)],liked(id)?'Like':'',added(id)?'#'+(order().indexOf(id)+1):''].filter(Boolean)
   if(marks.length){const m=document.createElement('em');m.textContent=marks.join(' · ');b.append(m)}
   b.onclick=()=>{sheet.close();jump(id)};$('grid').append(b)
  }
@@ -313,21 +321,27 @@ window.onkeydown=e=>{
  const fn={ArrowDown:()=>go(index+1),ArrowUp:()=>go(index-1),k:()=>cast('K'),x:()=>cast('D'),l:()=>$('like').click(),a:()=>$('add').click(),n:()=>$('note').click(),u:undo}[e.key];if(fn){e.preventDefault();fn()}
 }
 async function init(){
- all=(await(await fetch('feed.json',{cache:'no-store'})).json()).items
+ all=(await(await fetch('feed.json?fit=2',{cache:'no-store'})).json()).items
  let cached={}
  try{cached=JSON.parse(localStorage.getItem(key)||'{}');merge(cached);pending=!!cached.pending}catch{}
  for(const b of groups){
   const count=all.filter(x=>b.dataset.group==='all'||x.group===b.dataset.group).length
-  b.textContent+=' '+count;b.disabled=!count
+  const n=document.createElement('small');n.textContent=count;b.append(n);b.disabled=!count
  }
- setGroup('all')
+ const params=new URLSearchParams(location.search),requested=params.get('set'),first=all[Number(params.get('from'))-1]
+ const open=groups.some(b=>b.dataset.group===requested&&!b.disabled)?requested:'all'
+ setGroup(open,first?.id)
  if(store){
   const start=index
   await sync()
-  if(!revision&&group==='all'&&index===start&&!document.querySelector('dialog[open]'))go(Math.max(0,items.findIndex(x=>!done(x.id))))
+  if(!first&&!revision&&group==='all'&&index===start&&!document.querySelector('dialog[open]'))go(Math.max(0,items.findIndex(x=>!done(x.id))))
  }
  else status('On device')
 }
+window.addEventListener('hashchange',()=>{
+ const h=new URLSearchParams(location.hash.slice(1))
+ if(h.get('r')!==room)location.reload()
+})
 window.addEventListener('online',sync)
 window.addEventListener('focus',()=>{if(store&&items.length)sync()})
 setInterval(()=>{if(store&&items.length&&!document.hidden&&!saving&&!pending)sync()},30000)
