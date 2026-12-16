@@ -4,7 +4,7 @@ const el=(tag,text='',cls='')=>{let x=document.createElement(tag);x.className=cl
 function btn(t,fn,cl=''){let x=el('button',t,cl);x.onclick=fn;return x}
 function select(title,items,chosen,fn){let s=el('select');s.setAttribute('aria-label',title);for(let [k,v] of items)s.add(new Option(v,k));s.value=chosen;s.onchange=()=>fn(s.value);return s}
 let photos,groups,past,matches=[],data=JSON.parse(localStorage.getItem(local)||'{}'),index=0,tab='match',filter='',focus=-1,saving=false,dirty=false,timer,toastTimer,undo=[],ready=false
-const val=k=>data[k]?.value,order=()=>val('order')||[],answer=m=>val(m.key)??past[m.key],done=m=>!!answer(m),count=()=>matches.filter(done).length
+const val=k=>data[k]?.value,order=()=>val('order')??val('selection')??(ready&&count()===matches.length?full:[]),answer=m=>val(m.key)??past[m.key],done=m=>!!answer(m),count=()=>matches.filter(done).length
 function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',2800)}
 function record(key,value){
  data[key]={t:Math.max(Date.now(),1+(data[key]?.t||0)),value}
@@ -32,7 +32,30 @@ function vote(choice){
 }
 function undoVote(){if(!undo.length)return;let [i,v]=undo.pop();record(matches[i].key,v);tab='match';jump(i)}
 function setOrder(list){record('order',list);render()}
-function add(id){let a=order();if(a.includes(id))setOrder(a.filter(i=>i!==id));else if(a.length>=8)toast('Eight slides saved. Remove one to swap.');else setOrder([...a,id])}
+const removed=[]
+function add(id){
+ let a=order(),n=a.indexOf(id)
+ if(n<0){setOrder([...a,id]);return}
+ removed.push({id,n})
+ setOrder(a.filter(i=>i!==id))
+}
+function undoRemove(back){
+ let a=[...order()]
+ while(removed.length){
+  let {id,n}=removed.pop()
+  if(a.includes(id))continue
+  a.splice(n,0,id);setOrder(a);if(back)back(id);return
+ }
+}
+function undoButton(back){
+ let id=removed.findLast(r=>!order().includes(r.id))?.id
+ return id?btn('Undo '+id,()=>undoRemove(back),'undoRemove'):null
+}
+function scoreLabel(id){
+ let s=stats(id),group=Object.values(groups).find(ids=>ids.includes(id)),best=rank(group)[0].points
+ let tag=!s.points&&photos[id].keep?'Earlier Keep':best&&s.points===best?(group.filter(i=>stats(i).points===best).length>1?'Joint winner':'Winner'):''
+ return el('div',(tag?tag+' · ':'')+s.points+'/'+(s.total*2)+' pts','results')
+}
 function addBtn(id){let n=order().indexOf(id);return btn(n<0?'+ Add':'✓ Slide '+(n+1),()=>add(id),n<0?'':'on')}
 function image(id,label='',lazy=false){
  let b=btn('',()=>openPhoto(id),'photo'),img=el('img');img.alt='Open '+id;if(lazy)img.loading='lazy';img.src=photos[id].src;b.append(img,el('i',label||id));return b
@@ -95,13 +118,13 @@ function deck(ids,start,onChange,preview=false){
  let prev=arrow(-1),next=arrow(1)
  ids.forEach((id,j)=>{
   let photo=btn('',()=>{if(!suppress)openPhoto(id)},'screen'),im=el('img')
-  im.draggable=false;im.alt='Slide '+(j+1)+' · '+id;im.src=photos[id].src;photo.append(im);rail.append(photo)
+  if(Math.abs(j-start)>1)im.loading='lazy';im.draggable=false;im.alt='Slide '+(j+1)+' · '+id;im.src=photos[id].src;photo.append(im);rail.append(photo)
   let dot=btn('',()=>goTo(j));dot.setAttribute('aria-label','Slide '+(j+1));dots.append(dot)
  })
  function draw(n){
   pos=n;page.textContent=(pos+1)+' / '+ids.length
   prev.disabled=pos===0;next.disabled=pos===ids.length-1
-  Array.from(dots.children).forEach((dot,j)=>dot.setAttribute('aria-current',String(j===pos)))
+  let first=Math.max(0,Math.min(pos-4,ids.length-9));Array.from(dots.children).forEach((dot,j)=>{dot.hidden=j<first||j>=first+9;dot.setAttribute('aria-current',String(j===pos))})
   Array.from(rail.children).forEach((photo,j)=>photo.tabIndex=j===pos?0:-1)
   onChange(pos)
  }
@@ -124,8 +147,24 @@ function frameToggle(deckNode){
 let previewDeck
 function previewOrder(id,ids=order(),sample=false){
  closeView();let heading=el('div','','previewTitle'),label=el('b'),action=el('span')
- let origin=el('div','','previewModel');previewDeck=deck(ids,ids.indexOf(id),n=>{origin.replaceChildren(modelLabel(ids[n]));label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+ids[n];action.replaceChildren(noteButton(ids[n],()=>previewOrder(ids[n],ids,sample)))},true)
- heading.append(btn('All slides',()=>overview(ids,sample)),label,action,frameToggle(previewDeck));view.append(heading,previewDeck,origin);show();previewDeck.begin()
+ let origin=el('div','','previewModel'),edit=el('div','','trim')
+ previewDeck=deck(ids,ids.indexOf(id),n=>{
+  let key=ids[n]
+  origin.replaceChildren(modelLabel(key),scoreLabel(key))
+  label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+key
+  action.replaceChildren(noteButton(key,()=>previewOrder(key,ids,sample)))
+  if(sample){edit.replaceChildren(btn('Open full draft',()=>overview(order()),'primary'));return}
+  let cut=btn('Remove',()=>{
+   let a=order(),i=a.indexOf(key)
+   if(i<0)return overview(a)
+   add(key);a=order()
+   if(a.length)previewOrder(a[Math.min(i,a.length-1)],a);else overview(a)
+  },'cut')
+  edit.replaceChildren(cut)
+  let undo=undoButton(k=>previewOrder(k,order()));if(undo)edit.append(undo)
+ },true)
+ heading.append(btn('All slides',()=>overview(ids,sample,Math.round(previewDeck.querySelector('.rail').scrollLeft/previewDeck.querySelector('.rail').clientWidth))),label,action,frameToggle(previewDeck))
+ view.append(heading,previewDeck,origin,edit);show();previewDeck.begin()
 }
 function pair(){
  let m=matches[index],v=answer(m),played=count(),root=el('section','','matchview'),panel=el('div','','choices')
@@ -165,7 +204,8 @@ function gallery(edit){
  if(!bar.nextElementSibling)main.append(el('p','No photos match this filter yet.'))
 }
 const suggestion=['C117','S06','C24','C27','C72','C145','T02']
-const captions=['Walnut duo','Weekender','Record player','Christmas call','Velvet carry','Black hat walk','Reverse duo']
+const full=['C117','S06','C07','T04','C27','C72','C145','C24','C76','P17','S19','C22','T02','P23','C87','S05','C57','P16','T10','C151','C77','T15','C06','C20','T09']
+const captions={C117:'Walnut duo',S06:'Weekender',C07:'Locker room chair',T04:'Bag solo · velvet',C27:'Christmas call',C72:'Velvet carry',C145:'Black hat walk',C24:'Record player',C76:'Seated by the curtain',P17:'Bag solo · original',S19:'Black hat portrait',C22:'Chair close-up',T02:'Reverse duo',P23:'Chair close-up · original',C87:'Front carry',S05:'Walnut duo · glance',C57:'Weekender · profile',P16:'Underarm carry',T10:'Locker room chair',C151:'Walnut duo · turn',C77:'Shoulder strap',T15:'Cream cap',C06:'Shoulder carry',C20:'Walnut duo · close',T09:'Side carry'}
 let returnTo=null
 function closeView(){previewDeck?.destroy();previewDeck=null;view.replaceChildren();view.className='';returnTo=null}
 function noteButton(id,back=null){
@@ -185,55 +225,60 @@ function editNote(id,back){
  view.append(text,how,btn('Done',()=>{if(back){render();back()}else modal.close()},'primary'))
  show();text.focus({preventScroll:true})
 }
-function useSuggested(){
- if(order().length)return
- if(modal.open)modal.close()
- setOrder([...suggestion]);navigate('edit')
-}
-function overview(ids=order(),sample=false){
+function overview(ids=order(),sample=false,focusAt=-1){
  closeView();view.className='overview'
- let active=sample?suggestion:ids
- let bar=el('div','','overviewHead'),grid=el('div','','whole')
- bar.append(el('h2',sample?'Suggested seven':'Your carousel'),btn('Swipe preview',()=>previewOrder(active[0],active,sample),'primary'))
+ let active=ids,bar=el('div','','overviewHead'),grid=el('div','','whole')
+ let title=el('h2',sample?'Original seven':'Your carousel')
+ let swipe=btn('Swipe preview',()=>previewOrder(active[0],active,sample),'primary');swipe.disabled=!active.length
+ bar.append(title,swipe)
  let sub=el('div','','overviewSub')
- sub.append(el('span',active.length+' slides · Tap a photo to open it.'),frameToggle(grid))
+ sub.append(el('span',active.length+' slides'),frameToggle(grid))
+ if(sample)sub.append(btn('Open full draft',()=>overview(order())))
+ else{let undo=undoButton(k=>overview(order(),false,order().indexOf(k)));if(undo)sub.append(undo)}
  grid.dataset.ratio=ratio
  active.forEach((id,i)=>{
-  let fig=el('figure'),pic=image(id,(i?i+1:'Cover')+' · '+id)
-  pic.onclick=()=>previewOrder(id,active,sample);fig.append(pic,modelLabel(id),noteButton(id,()=>overview(active,sample)));grid.append(fig)
+  let fig=el('figure'),pic=image(id,(i?i+1:'Cover')+' · '+id,i>5)
+  pic.onclick=()=>previewOrder(id,active,sample)
+  let controls=el('div','','trim')
+  controls.append(noteButton(id,()=>overview(active,sample,i)))
+  if(!sample)controls.append(btn('Remove',()=>{
+   let y=modal.scrollTop
+   if(order().includes(id))add(id)
+   overview(order());modal.scrollTop=y
+  },'cut'))
+  fig.append(pic,el('b',captions[id]||id),scoreLabel(id),modelLabel(id),controls);grid.append(fig)
  })
  view.append(bar,sub,grid)
- if(sample&&!order().length)view.append(btn('Use these 7 as my draft',useSuggested,'useDraft'))
+ if(!active.length)view.append(el('p','No slides left. Undo a removal or close this preview to add photos.'))
  show()
+ if(focusAt>=0)grid.children[focusAt]?.scrollIntoView({block:'center'})
 }
 function carousel(){
- let a=order(),saved=val('selection'),confirmed=saved&&saved.join()===a.join(),sample=!a.length,ids=sample?suggestion:a
+ let a=order(),saved=val('selection'),confirmed=saved&&saved.join()===a.join()
  let top=el('section','','lead'),heading=el('div','','leadTop')
- heading.append(el('h1',sample?'Suggested seven':'Your carousel'),el('span',sample?'Draft idea':confirmed?'Order saved':a.length+' / 8 slides','badge'))
- top.append(heading,el('p',sample?'A proposed order from your round robin. Your own carousel is still empty.':a.length<6?'Add at least '+(6-a.length)+' more for your final order.':'Move the cover to the front, then save your order.'))
+ heading.append(el('h1','Your carousel'),el('span',confirmed?'Order saved':a.length+' slides','badge'))
+ top.append(heading,el('p',!val('order')&&!saved?'All 24 round-robin picks plus the original bag solo. Remove slides to trim your draft.':'Removing slides leaves your votes and notes intact.'))
  let tools=el('div','','previewTools')
- tools.append(btn('Preview whole carousel',()=>overview(ids,sample),'primary'),btn('Swipe preview',()=>previewOrder(ids[0],ids,sample)))
+ let swipe=btn('Swipe preview',()=>previewOrder(a[0],a));swipe.disabled=!a.length
+ tools.append(btn('Preview whole carousel',()=>overview(a),'primary'),swipe)
+ let un=undoButton();if(un)tools.append(un)
  top.append(tools)
- let grid=el('div','','slides'+(sample?' idea':''))
- ids.forEach((id,j)=>{
-  let box=el('article'),row=el('div','','row'),img=image(id,(j?j+1:'Cover')+' · '+id)
-  img.onclick=()=>previewOrder(id,ids,sample);box.append(img)
-  if(sample){box.append(el('b',captions[j]));row.append(noteButton(id),addBtn(id))}
-  else{
-   for(let step of [-1,1]){let b=btn(step<0?'←':'→',()=>{let arr=[...a];arr.splice(j,1);arr.splice(j+step,0,id);setOrder(arr)});b.disabled=!a[j+step];b.setAttribute('aria-label',(step<0?'Earlier ':'Later ')+id);row.append(b)}
-   row.append(btn('Remove',()=>add(id)));box.append(noteButton(id))
-  }
-  box.insertBefore(modelLabel(id),box.querySelector('.notesBtn'));box.append(row)
+ let grid=el('div','','slides')
+ a.forEach((id,j)=>{
+  let box=el('article'),row=el('div','','row'),img=image(id,(j?j+1:'Cover')+' · '+id,j>5)
+  img.onclick=()=>previewOrder(id,a)
+  box.append(img,el('b',captions[id]||id),scoreLabel(id),modelLabel(id),noteButton(id))
+  for(let step of [-1,1]){let b=btn(step<0?'←':'→',()=>{let arr=[...a];arr.splice(j,1);arr.splice(j+step,0,id);setOrder(arr)});b.disabled=!a[j+step];b.setAttribute('aria-label',(step<0?'Earlier ':'Later ')+id);row.append(b)}
+  row.append(btn('Remove',()=>add(id)));box.append(row)
   if(val('note-'+id)?.trim())box.append(el('p',val('note-'+id),'inlineNote'))
   grid.append(box)
  })
  top.append(grid)
  let actions=el('div','','controls')
- if(sample)actions.append(btn('Use these 7 as my draft',useSuggested,'primary'))
- else{
-  let save=btn(confirmed?'✓ Saved':'Save order',()=>{record('selection',[...a]);render();toast('Carousel order saved')},'primary');save.disabled=a.length<6||a.length>8||confirmed
-  actions.append(save,btn('See suggested seven',()=>overview(suggestion,true)))
- }
+ let save=btn(confirmed?'✓ Saved':'Save order',()=>{record('order',[...a]);record('selection',[...a]);render();toast('Carousel order saved')},'primary');save.disabled=!a.length||confirmed
+ actions.append(save,btn('See original seven',()=>overview(suggestion,true)))
+ let missing=full.filter(id=>!a.includes(id))
+ if(missing.length)actions.append(btn('Add remaining picks ('+missing.length+')',()=>setOrder([...a,...missing])))
  actions.append(btn('Export picks',()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify({order:a,answers:data},null,2)],{type:'application/json'}));link.download='Venture-carousel.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500)}))
  top.append(actions);main.append(top)
  let n=Object.keys(photos).filter(i=>stats(i).points>0).length
@@ -256,7 +301,7 @@ function render(){
  if(tab==='match')pair();else if(tab==='edit')carousel();else{
  main.append(el('h1','Your past picks'),el('p','35 photos from earlier rounds. Keeps, matchup wins and first places overlap. Tap a photo for earlier notes and scores.'));gallery(false)}
 }
-function help(){view.replaceChildren(el('h1','Pick your carousel'),el('p','Each photo faces every other photo in its group once. Six earlier decisions are filled in, leaving 49 new comparisons. You can revisit any of them without changing the earlier review.'),el('p','Swipe left or right, then pick the slide on screen for two points. Both gives one each. Neither gives zero. Tap the crop button to switch between 4:5, 3:4 and Full. Skip leaves the pair undecided. A tap on a photo opens the full frame, previous notes and a place to add a new note.'),el('p','Kept means you shortlisted it. Wins and Both refer to the earlier round robin. First of three means it won its blind test. A score alone never counts as a Keep.'),el('p','Add puts a photo in your draft. Under Carousel, use the arrows to move it, tap the cover to preview, then save your order of six to eight. No photos will be posted.'));show()}
+function help(){view.replaceChildren(el('h1','Pick your carousel'),el('p','Each photo faces every other photo in its group once. Six earlier decisions are filled in, leaving 49 new comparisons. You can revisit any of them without changing the earlier review.'),el('p','Swipe left or right, then pick the slide on screen for two points. Both gives one each. Neither gives zero. Tap the crop button to switch between 4:5, 3:4 and Full. Skip leaves the pair undecided. A tap on a photo opens the full frame, previous notes and a place to add a new note.'),el('p','Kept means you shortlisted it. Wins and Both refer to the earlier round robin. First of three means it won its blind test. A score alone never counts as a Keep.'),el('p','Add puts a photo in your draft. Under Carousel, use the arrows to move it, tap the cover to preview, then save your order. Remove only changes your draft. No photos will be posted.'));show()}
 async function start(){
  if(!/^[a-f0-9]{32}$/.test(room))throw Error()
  let bytes=new Uint8Array(await (await fetch('picks.bin')).arrayBuffer()),key=await crypto.subtle.importKey('raw',Uint8Array.from(params.get('k').match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
@@ -268,7 +313,7 @@ async function start(){
  for(let b of document.querySelectorAll('[data-nav]'))b.onclick=()=>{filter='';navigate(b.dataset.nav)}
  await sync();ready=true;let n=nextOpen(-1);if(n<0)tab='edit';else index=n;render()
  let target=new URLSearchParams(location.search).get('show')
- if(target==='whole')overview(order().length?order():suggestion,!order().length)
+ if(target==='whole')overview(order())
  if(target==='seven')overview(suggestion,true)
  if(target==='results')main.querySelector('.leaders')?.scrollIntoView({block:'center'})
  if(photos[target])openPhoto(target)
