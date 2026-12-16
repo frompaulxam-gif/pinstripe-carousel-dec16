@@ -3,7 +3,7 @@ const $=s=>document.getElementById(s),main=$('main'),modal=$('modal'),view=$('vi
 const el=(tag,text='',cls='')=>{let x=document.createElement(tag);x.className=cls;x.textContent=text;return x}
 function btn(t,fn,cl=''){let x=el('button',t,cl);x.onclick=fn;return x}
 function select(title,items,chosen,fn){let s=el('select');s.setAttribute('aria-label',title);for(let [k,v] of items)s.add(new Option(v,k));s.value=chosen;s.onchange=()=>fn(s.value);return s}
-let photos,groups,past,matches=[],data=JSON.parse(localStorage.getItem(local)||'{}'),index=0,tab='match',filter='All',focus=-1,saving=false,dirty=false,timer,toastTimer,undo=[],ready=false
+let photos,groups,past,matches=[],data=JSON.parse(localStorage.getItem(local)||'{}'),index=0,tab='match',filter='',focus=-1,saving=false,dirty=false,timer,toastTimer,undo=[],ready=false
 const val=k=>data[k]?.value,order=()=>val('order')||[],answer=m=>val(m.key)??past[m.key],done=m=>!!answer(m),count=()=>matches.filter(done).length
 function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',2800)}
 function record(key,value){
@@ -48,7 +48,7 @@ function historyText(id){
 function show(){if(!modal.open)modal.showModal();modal.scrollTop=0}
 function openPhoto(id,slide=false){
  if(slide)return previewOrder(id)
- previewDeck?.destroy();previewDeck=null
+ closeView()
  let p=photos[id];view.replaceChildren();let a=image(id,id),img=a.firstChild
  a.onclick=()=>{a.classList.toggle('large');a.classList.toggle('photo')}
  view.append(a,historyText(id))
@@ -65,9 +65,9 @@ function card(id,duel=false,j=0){
  box.append(image(id,(duel?(j?'B  ·  ':'A  ·  '):'')+id,!duel),historyText(id))
  if(duel){let m=matches[index],v=answer(m)
  row.append(btn(j?'Pick B':'Pick A',()=>vote(id),'pick '+(v===id||v==='both'?'on':'')))}
- else{let st=stats(id);if(st.n)box.append(el('div',st.w+' wins · '+st.b+' both · '+st.n+'/'+st.total+' played','results'))
- row.append(btn('History',()=>openPhoto(id)))}
- row.append(addBtn(id));box.append(row);return box
+ else{let st=stats(id);if(st.n)box.append(el('div',st.points+'/'+(st.total*2)+' pts · '+st.w+' won · '+st.b+' both','results'))
+ row.append(noteButton(id))}
+ row.append(addBtn(id));box.append(row);if(val('note-'+id)?.trim())box.append(el('p',val('note-'+id),'inlineNote'));return box
 }
 let slideIndex=0,ratio=localStorage.getItem(local+':frame')||'4:5',currentDeck
 function deck(ids,start,onChange,preview=false){
@@ -106,10 +106,10 @@ function frameToggle(deckNode){
  b.setAttribute('aria-label','Change crop');b.title='Switch between 4:5, 3:4 and full image';return b
 }
 let previewDeck
-function previewOrder(id){
- previewDeck?.destroy();view.replaceChildren();let heading=el('div','','previewTitle'),label=el('b'),ids=order()
- previewDeck=deck(ids,ids.indexOf(id),n=>{label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+ids[n]},true)
- heading.append(label,frameToggle(previewDeck));view.append(heading,previewDeck);show();previewDeck.begin()
+function previewOrder(id,ids=order(),sample=false){
+ closeView();let heading=el('div','','previewTitle'),label=el('b'),action=el('span')
+ previewDeck=deck(ids,ids.indexOf(id),n=>{label.textContent=(n===0?'Cover':'Slide '+(n+1))+' · '+ids[n];action.replaceChildren(noteButton(ids[n],()=>previewOrder(ids[n],ids,sample)))},true)
+ heading.append(btn('All slides',()=>overview(ids,sample)),label,action,frameToggle(previewDeck));view.append(heading,previewDeck);show();previewDeck.begin()
 }
 function pair(){
  let m=matches[index],v=answer(m),played=count(),root=el('section','','matchview'),panel=el('div','','choices')
@@ -120,7 +120,7 @@ function pair(){
   slideIndex=j;let id=m.ids[j],p=photos[id]
   let info=btn('',()=>openPhoto(id),'details'),a=el('b',id),parts=[]
   if(p.keep)parts.push('Kept');if(p.rank)parts.push('1st of 3');if(p.score)parts.push(p.score+'/10');if(p.win)parts.push(p.win+(p.win===1?' win':' wins'));if(p.save)parts.push('Saved back')
-  info.append(a,el('span',parts.join(' · ')));caption.replaceChildren(info,addBtn(id))
+  info.append(a,el('span',parts.join(' · ')));let edits=el('div','','editBtns');edits.append(noteButton(id),addBtn(id));caption.replaceChildren(info,edits)
   pick.textContent=(v===id?'✓ Picked ':'Pick slide ')+(j+1)
   s.textContent=v?'Chosen · '+(v==='both'?'Both':v==='none'?'Neither':'Slide '+(m.ids.indexOf(v)+1)): 'Swipe between slides'
  }
@@ -133,35 +133,103 @@ function pair(){
  root.append(currentDeck,panel);main.append(root);currentDeck.begin()
 }
 function gallery(edit){
- let filters=['All','Keeps','Match wins','First places','Saved back'];if(edit)filters=['Group leaders','All','Keeps','In carousel']
- let current=filters.includes(filter)?filter:'All'
+ let filters=['All','Keeps','Match wins','First places','Saved back','With notes'];if(edit)filters=['Picked this round','Group leaders','All','Keeps','In carousel','With notes']
+ let current=filters.includes(filter)?filter:filters[0]
  let options=select('Filter photos',filters.map(k=>[k,k]),current,v=>{filter=v;render()})
  let bar=el('div','','bar');bar.append(options,el('span',edit?'Win 2 pts · Both 1 each':'24 Keeps · 14 match winners'));main.append(bar)
  for(let [name,ids] of Object.entries(groups)){
  let res=rank(ids),best=res[0],remaining=matches.filter(x=>x.name===name&&!done(x)).length
  let list=edit?res.map(r=>r.id):ids
- list=list.filter(id=>({'All':true,'Keeps':photos[id].keep,'Match wins':!!photos[id].win,'First places':photos[id].rank,'Saved back':photos[id].save,'In carousel':order().includes(id),'Group leaders':best.points&&stats(id).points===best.points})[current])
+ list=list.filter(id=>({'All':true,'Picked this round':stats(id).points>0,'With notes':!!val('note-'+id)?.trim(),'Keeps':photos[id].keep,'Match wins':!!photos[id].win,'First places':photos[id].rank,'Saved back':photos[id].save,'In carousel':order().includes(id),'Group leaders':best.points&&stats(id).points===best.points})[current])
  if(!list.length)continue
  let section=el('section'),title=el('div','','row')
  title.append(el('h2',name),btn(remaining?remaining+' left ›':'Review ›',()=>{tab='match';jump(matches.findIndex(m=>m.name===name&&(!remaining||!done(m))))}))
  let grid=el('div','','grid');list.forEach(id=>grid.append(card(id)));section.append(title,grid);main.append(section)
  }
+ if(!bar.nextElementSibling)main.append(el('p','No photos match this filter yet.'))
+}
+const suggestion=['C117','S06','C24','C27','C72','C145','T02']
+const captions=['Walnut duo','Weekender','Record player','Christmas call','Velvet carry','Black hat walk','Reverse duo']
+let returnTo=null
+function closeView(){previewDeck?.destroy();previewDeck=null;view.replaceChildren();view.className='';returnTo=null}
+function noteButton(id,back=null){
+ let button=btn(val('note-'+id)?.trim()?'✓ Notes':'Notes',()=>editNote(id,back),'notesBtn')
+ button.dataset.notes=id;button.title='Notes for '+id;return button
+}
+function editNote(id,back){
+ closeView();let p=photos[id],head=el('div','','noteHeading'),thumb=el('img'),text=el('textarea'),summary=el('div')
+ view.className='noteView';thumb.src=p.src;thumb.alt=id
+ summary.append(el('h2','Notes · '+id),historyText(id));head.append(thumb,summary)
+ let old=p.history.filter(h=>h.note)
+ view.append(head)
+ old.forEach(h=>view.append(el('p',h.title+' · '+h.note,'earlier')))
+ text.placeholder='What would you change or keep?';text.setAttribute('aria-label','Notes for '+id);text.maxLength=400;text.value=val('note-'+id)||''
+ let how=el('p','Changes save automatically.','muted')
+ text.oninput=()=>{record('note-'+id,text.value);how.textContent='Saved on this device.'}
+ view.append(text,how,btn('Done',()=>{if(back){render();back()}else modal.close()},'primary'))
+ show();text.focus({preventScroll:true})
+}
+function useSuggested(){
+ if(order().length)return
+ if(modal.open)modal.close()
+ setOrder([...suggestion]);navigate('edit')
+}
+function overview(ids=order(),sample=false){
+ closeView();view.className='overview'
+ let active=sample?suggestion:ids
+ let bar=el('div','','overviewHead'),grid=el('div','','whole')
+ bar.append(el('h2',sample?'Suggested seven':'Your carousel'),btn('Swipe preview',()=>previewOrder(active[0],active,sample),'primary'))
+ let sub=el('div','','overviewSub')
+ sub.append(el('span',active.length+' slides · Tap a photo to open it.'),frameToggle(grid))
+ grid.dataset.ratio=ratio
+ active.forEach((id,i)=>{
+  let fig=el('figure'),pic=image(id,(i?i+1:'Cover')+' · '+id)
+  pic.onclick=()=>previewOrder(id,active,sample);fig.append(pic,noteButton(id,()=>overview(active,sample)));grid.append(fig)
+ })
+ view.append(bar,sub,grid)
+ if(sample&&!order().length)view.append(btn('Use these 7 as my draft',useSuggested,'useDraft'))
+ show()
 }
 function carousel(){
- let a=order(),saved=val('selection'),confirmed=saved&&saved.join()===a.join()
- main.append(el('h1','Your carousel'),el('p',a.length+' of 8 slides · '+(confirmed?'Order saved':a.length<6?'Choose at least '+(6-a.length)+' more.':'Ready to preview.')))
- let grid=el('div','','slides')
- a.forEach((id,j)=>{
- let box=el('article'),row=el('div','','row'),img=image(id,(j?j+1:'Cover')+' · '+id)
- img.onclick=()=>openPhoto(id,true)
- for(let step of [-1,1]){let b=btn(step<0?'←':'→',()=>{let arr=[...a];arr.splice(j,1);arr.splice(j+step,0,id);setOrder(arr)});b.disabled=!a[j+step];b.setAttribute('aria-label',(step<0?'Earlier ':'Later ')+id);row.append(b)}
- row.append(btn('Remove',()=>add(id)));box.append(img,row);grid.append(box)
- });main.append(grid)
+ let a=order(),saved=val('selection'),confirmed=saved&&saved.join()===a.join(),sample=!a.length,ids=sample?suggestion:a
+ let top=el('section','','lead'),heading=el('div','','leadTop')
+ heading.append(el('h1',sample?'Suggested seven':'Your carousel'),el('span',sample?'Draft idea':confirmed?'Order saved':a.length+' / 8 slides','badge'))
+ top.append(heading,el('p',sample?'A proposed order from your round robin. Your own carousel is still empty.':a.length<6?'Add at least '+(6-a.length)+' more for your final order.':'Move the cover to the front, then save your order.'))
+ let tools=el('div','','previewTools')
+ tools.append(btn('Preview whole carousel',()=>overview(ids,sample),'primary'),btn('Swipe preview',()=>previewOrder(ids[0],ids,sample)))
+ top.append(tools)
+ let grid=el('div','','slides'+(sample?' idea':''))
+ ids.forEach((id,j)=>{
+  let box=el('article'),row=el('div','','row'),img=image(id,(j?j+1:'Cover')+' · '+id)
+  img.onclick=()=>previewOrder(id,ids,sample);box.append(img)
+  if(sample){box.append(el('b',captions[j]));row.append(noteButton(id),addBtn(id))}
+  else{
+   for(let step of [-1,1]){let b=btn(step<0?'←':'→',()=>{let arr=[...a];arr.splice(j,1);arr.splice(j+step,0,id);setOrder(arr)});b.disabled=!a[j+step];b.setAttribute('aria-label',(step<0?'Earlier ':'Later ')+id);row.append(b)}
+   row.append(btn('Remove',()=>add(id)));box.append(noteButton(id))
+  }
+  box.append(row)
+  if(val('note-'+id)?.trim())box.append(el('p',val('note-'+id),'inlineNote'))
+  grid.append(box)
+ })
+ top.append(grid)
  let actions=el('div','','controls')
- if(a.length)actions.append(btn('Preview',()=>openPhoto(a[0],true)))
- let save=btn(confirmed?'✓ Saved':'Save order',()=>{record('selection',[...a]);render();toast('Carousel order saved')},'primary');save.disabled=a.length<6||a.length>8||confirmed;actions.append(save)
- actions.append(btn('Export picks',()=>{let el=document.createElement('a');el.href=URL.createObjectURL(new Blob([JSON.stringify({order:a,answers:data},null,2)],{type:'application/json'}));el.download='Venture-carousel.json';el.click();setTimeout(()=>URL.revokeObjectURL(el.href),1500)}))
- main.append(actions,el('h2','Standings'),el('p','Ranked within each group. A tie on points uses wins, then your earlier realism score. Tap Add to choose a slide.','muted'))
+ if(sample)actions.append(btn('Use these 7 as my draft',useSuggested,'primary'))
+ else{
+  let save=btn(confirmed?'✓ Saved':'Save order',()=>{record('selection',[...a]);render();toast('Carousel order saved')},'primary');save.disabled=a.length<6||a.length>8||confirmed
+  actions.append(save,btn('See suggested seven',()=>overview(suggestion,true)))
+ }
+ actions.append(btn('Export picks',()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify({order:a,answers:data},null,2)],{type:'application/json'}));link.download='Venture-carousel.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500)}))
+ top.append(actions);main.append(top)
+ let n=Object.keys(photos).filter(i=>stats(i).points>0).length
+ main.append(el('h2','Round robin results'),el('p',count()+' of '+matches.length+' matchups · '+n+' photos picked at least once. A win earns two points, Both earns one each.'))
+ let leaders=el('div','','leaders')
+ for(let [name,ids] of Object.entries(groups)){
+  let ranked=rank(ids),first=ranked[0],row=el('div','','leader')
+  row.append(el('span',name))
+  let winners=el('div');if(first.points)for(let s of ranked.filter(q=>q.points===first.points))winners.append(btn(s.id,()=>openPhoto(s.id)))
+  row.append(winners,el('b',first.points+' / '+first.total*2));leaders.append(row)
+ }
+ main.append(leaders,el('h2','Your picks'))
  gallery(true)
 }
 function render(){
@@ -180,11 +248,16 @@ async function start(){
  ;({photos,groups,past}=JSON.parse(new TextDecoder().decode(plain)))
  for(let [name,list] of Object.entries(groups))for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
  let ids=[list[i],list[j]],key=[...ids].sort().join('/');if((i+j)%2===0)ids.reverse();matches.push({name,key,ids})}
- modal.onclose=()=>{previewDeck?.destroy();previewDeck=null};$('close').onclick=()=>modal.close();$('info').onclick=help
- for(let b of document.querySelectorAll('[data-nav]'))b.onclick=()=>{filter='All';navigate(b.dataset.nav)}
+ modal.onclose=()=>{closeView();render()};$('close').onclick=()=>modal.close();$('info').onclick=help
+ for(let b of document.querySelectorAll('[data-nav]'))b.onclick=()=>{filter='';navigate(b.dataset.nav)}
  await sync();ready=true;let n=nextOpen(-1);if(n<0)tab='edit';else index=n;render()
+ let target=new URLSearchParams(location.search).get('show')
+ if(target==='whole')overview(order().length?order():suggestion,!order().length)
+ if(target==='seven')overview(suggestion,true)
+ if(target==='results')main.querySelector('.leaders')?.scrollIntoView({block:'center'})
+ if(photos[target])openPhoto(target)
  addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(dirty||!document.hidden)sync()})
- document.onkeydown=e=>{if(e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey)return
+ document.onkeydown=e=>{if(['SELECT','TEXTAREA'].includes(e.target.tagName)||e.metaKey||e.ctrlKey)return
  let deckNode=modal.open?previewDeck:currentDeck
  if(deckNode&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();deckNode.move(e.key==='ArrowRight'?1:-1);return}
  if(modal.open||tab!=='match')return
