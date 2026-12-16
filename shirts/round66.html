@@ -64,6 +64,23 @@ main{width:100%;height:100dvh;min-height:310px;grid-template-columns:minmax(0,1f
 #stage{grid-area:1/1/7/2}#top,.tally,.pick,#inspect,#strip,footer{grid-column:2}
 #top b{display:none}.pick{align-self:end}#top,footer{gap:2px;padding:1px}#top button,footer button{font-size:12px;padding-inline:4px}#inspect figure{height:27dvh}
 }
+
+.pickbar,.shelf,.tiegrid{display:grid;gap:10px}
+.pickbar{grid-template-columns:1fr auto;align-items:center;font-size:13px;color:var(--muted);margin-bottom:14px}
+.pickbar button{background:var(--green);color:#152013;border:0}
+.shelf{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:15px}
+.shelf button,.tiegrid button:first-child{border:0;background:transparent;text-align:left;padding:0;width:100%;min-width:0}
+.shelf img,.tiegrid img,.pickhero{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#0c0f0d;border-radius:5px}
+.shelf strong,.shelf span,.pickmeta span{display:block}
+.shelf strong{margin-top:5px;font-size:14px}
+.shelf span,.pickmeta span,.modelname{font-size:12px;color:var(--muted)}
+.tiegrid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;max-width:600px}
+.tiegrid button+button{margin-top:6px;width:100%;font-size:13px}
+.pickhero{width:min(100%,calc((94dvh - 225px)*.8));margin:auto;touch-action:pan-y pinch-zoom}
+.pickmeta,.modelname{text-align:center}
+.pickmeta{flex:3}
+#panel>button{margin:3px 4px 3px 0}
+@media(max-width:540px){.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <main>
 <header id="top"><b>Venture</b><select aria-label="Select slide" id="groups"></select><span id="match">Loading…</span><button id="lineup">All flaps</button><button id="scores">Results</button><button id="menu" aria-label="More options" popovertarget="more">•••</button></header>
@@ -77,5 +94,5 @@ main{width:100%;height:100dvh;min-height:310px;grid-template-columns:minmax(0,1f
 <div id="strip" role="group" aria-label="Compare flaps"></div>
 <footer><button id="back">‹ Back</button><button id="notes">Notes</button><button id="sync"><span id="progress"></span><span id="state">Connecting</span></button><button id="preview">Preview</button><button id="next">Skip ›</button></footer>
 </main>
-<div id="more" popover><button id="keeps">D6 keeps</button><button id="extra">Close-up</button><button id="rules">How it works</button><button id="export">Save answers</button></div>
-<dialog id="modal"><header><strong id="heading"></strong><button id="close">Close</button></header><div id="panel"></div></dialog><script src="round66.js?v=4"></script></html>
+<div id="more" popover><button id="shortlist">Your picks</button><button id="keeps">D6 keeps</button><button id="extra">Close-up</button><button id="rules">How it works</button><button id="export">Save answers</button></div>
+<dialog id="modal"><header><strong id="heading"></strong><button id="close">Close</button></header><div id="panel"></div></dialog><script src="round66.js?v=5"></script></html>

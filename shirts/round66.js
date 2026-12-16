@@ -230,11 +230,98 @@ function comparison(){
  }
  return stats
 }
+let selection=null
+function prefer(d){
+ const picked=selection?.sel[d.id]
+ if(!picked)return null
+ if(picked.note&&votes[picked.note]?.t!==picked.time)return null
+ return picked
+}
+function chosen(d){
+ if(!d.takes.length)return d.id==='T04'?{i:-1,why:'Original duffel'}:null
+ const {num,wins,pts}=score(d),tie=votes[d.id+'-tie']?.pick
+ if(num===15&&wins.length>1&&wins.includes(tie))return {i:tie,why:'Your tie-break'}
+ const fav=prefer(d)
+ if(fav)return {...fav,why:fav.why+(num===15&&wins.length===1&&wins[0]===fav.i?' · '+pts[fav.i]+'/5':'')}
+ if(num===15&&wins.length===1)return {i:wins[0],why:'Winner · '+pts[wins[0]]+'/5'}
+ return null
+}
+function currentPicks(){
+ let array=[]
+ for(const d of D){
+  let pick=chosen(d)
+  if(!pick)continue
+  let {i,why}=pick,t=d.takes[i]
+  array.push({id:d.id,label:d.id+(t?'-'+A[i]:' · Original'),h:t?.h||d.orig,why,model:t?.model||selection?.originals[d.id]||''})
+ }
+ for(const k of keeps)array.push({...k,label:k.id,why:'Kept'+(k.rating?' · '+k.rating+'/10':''),model:selection?.keptModel||''})
+ if(selection)array.sort((a,b)=>selection.order.indexOf(a.id)-selection.order.indexOf(b.id))
+ return array
+}
+function showPicks(){
+ open('Your picks')
+ let list=currentPicks()
+ const seen=pairs.filter(m=>votes[m.id]?.p).length
+ const saved=Object.values(votes).filter(v=>v.note?.trim()).length
+ const line=el('div',null,'pickbar')
+ line.append(el('span',seen+' / '+pairs.length+' pairs · '+saved+' notes'),btn('Swipe '+list.length+' photos',()=>swipePicks(0)))
+ panel.append(line)
+ if(!selection)panel.append(el('p','Favourite data unavailable. Reload to see your full selection.'))
+ if($('state').textContent!=='Synced')panel.append(el('p',$('state').textContent+' · Reopen your picks after syncing.'))
+ let grid=el('div',null,'shelf');panel.append(grid)
+ list.forEach((item,i)=>{
+  let b=btn('',()=>swipePicks(i))
+  b.append(image(item.h,item.label),el('strong',item.label),el('span',item.why));grid.append(b)
+ })
+ let tied=G.filter(d=>{let s=score(d);return s.num===15&&s.wins.length>1&&!chosen(d)})
+ if(tied.length){
+  panel.append(el('h3','Tied rounds'),el('p','These stay out of your picks until you choose. Scores stay the same.'))
+  for(let d of tied){
+   let {wins,pts}=score(d),wrap=el('div',null,'tiegrid')
+   for(let n of wins){
+    const label=d.id+'-'+A[n],h=d.takes[n].h,box=el('div')
+    const see=btn('',()=>full(h,label,showPicks))
+    see.append(image(h,label))
+    box.append(see,btn('Use '+label+' · '+pts[n]+'/5',()=>{setVote(d.id+'-tie',{pick:n});showPicks()}))
+    wrap.append(box)
+   }
+   panel.append(wrap)
+  }
+ }
+ let stats=pairStats()
+ panel.append(el('h3','Direct comparisons'),el('p','Antigravity '+stats.ag+' · OpenAI '+stats.openai+' · Neither '+stats.neither+' · Both '+stats.both),el('p','Includes all answered pairs between generators. Results also shows the score for completed rounds only.'))
+ let bar=el('div',null,'row');bar.append(btn('Results',results),btn('All slides',()=>preview(0)));panel.append(bar)
+}
+function pairStats(){
+ let q={ag:0,openai:0,neither:0,both:0}
+ for(const m of pairs){
+  const p=votes[m.id]?.p,one=m.d.takes[m.a],two=m.d.takes[m.b]
+  if(!p||one.model===two.model)continue
+  if(p==='none')q.neither++
+  else if(p==='both')q.both++
+  else q[(p==='a'?one:two).model.startsWith('OpenAI')?'openai':'ag']++
+ }
+ return q
+}
+function swipePicks(index){
+ let list=currentPicks(),n=(index+list.length)%list.length,item=list[n]
+ if(!item)return showPicks()
+ open('Your picks · '+(n+1)+' / '+list.length)
+ const prev=()=>swipePicks(n-1),next=()=>swipePicks(n+1),pic=image(item.h,item.label)
+ pic.className='pickhero';swipe(pic,prev,next)
+ const row=el('div',null,'row'),meta=el('div',null,'pickmeta')
+ meta.append(el('strong',item.label),el('span',item.why))
+ row.append(btn('‹',prev),meta,btn('›',next))
+ const bar=el('div',null,'row')
+ bar.append(btn('All picks',showPicks),btn('Full size',()=>full(item.h,item.label,()=>swipePicks(n))))
+ panel.append(pic,row,el('p',item.model,'modelname'),bar)
+}
+
 function results(){
  open('Round robin · '+pairs.filter(m=>votes[m.id]?.p).length+' / '+pairs.length)
  let free=nextFree(at);if(early)panel.append(el('p','Close-up round · The ten shirt rounds will follow here.'))
  if(free>=0)panel.append(btn('Continue voting ›',()=>{shut();go(free)}))
- panel.append(btn('Preview carousel',()=>preview(0)),el('p','Only finished rounds count towards the carousel. Each pick earns one point. Both gives each photo a point. Neither gives zero. A tied lead stays open for you.'))
+ panel.append(btn('Your picks',showPicks),btn('Preview carousel',()=>preview(0)),el('p','Your favourites and notes are included alongside completed winners. Each pick earns one point. Both gives each photo a point. Neither gives zero. A tied lead stays open for you.'))
  let stat=comparison()
  if(stat.rounds){
  panel.append(el('h3','OpenAI '+stat.openai+'   ·   Antigravity '+stat.ag),el('p','Across '+(stat.rounds*9)+' direct comparisons in completed rounds. Both '+stat.both+' · Neither '+stat.neither+'. Same-model pairs count only towards photo scores.'))
@@ -259,13 +346,15 @@ function results(){
 }
 function preview(j){
  let d=D[j]||{takes:[],id:'D6'},h=d.orig,cap='Approved original'
- if(d.takes.length){let {num,wins}=score(d),sel=wins.length===1?wins[0]:votes[d.id+'-tie']?.pick
- if(num===15&&wins.includes(sel)){h=d.takes[sel].h;cap='Take '+A[sel]}
- else if(num===15&&wins.length>1)cap='Tie pending · original'}
+ if(d.takes.length){
+  let p=chosen(d)
+  if(p){h=p.i<0?d.orig:d.takes[p.i].h;cap=p.i<0?'Original preferred':'Take '+A[p.i]+' · '+p.why}
+  else if(score(d).wins.length>1&&score(d).num===15)cap='Tie pending · original'
+ }
  let order=[...D,...keeps];if(j>=D.length){h=order[j].h;cap=order[j].id+' · Kept'}
  open('Carousel · '+(j+1)+' / '+order.length)
  let prev=()=>preview((j+order.length-1)%order.length),next=()=>preview((j+1)%order.length),bar=el('div',null,'row')
- let im=image(h,cap);im.style.cssText='display:block;width:min(100%,57dvh);object-fit:cover;aspect-ratio:4/5;margin:auto';swipe(im,prev,next);bar.append(btn('‹',prev),el('span',j>=D.length?cap:d.id+' · '+cap),btn('›',next));panel.append(im,bar,btn('Results',results),el('p','Your 11 originals with round winners swapped in, followed by the close-up and both D6 keeps. Preview only.'))
+ let im=image(h,cap);im.style.cssText='display:block;width:min(100%,57dvh);object-fit:cover;aspect-ratio:4/5;margin:auto';swipe(im,prev,next);bar.append(btn('‹',prev),el('span',j>=D.length?cap:d.id+' · '+cap),btn('›',next));panel.append(im,bar,btn('Your picks',showPicks),btn('Results',results),el('p','Full preview with favourites, completed winners and both D6 keeps. Other slots show their originals.'))
 }
 function swipe(x,left,right){
  let start
@@ -301,8 +390,15 @@ async function start(){
  document.onkeydown=e=>{if(modal.open)return;if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft'||e.key==='1')show(0);if(e.key==='ArrowRight'||e.key==='2')show(1)}
  addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(document.hidden)sync();else requestSync(180)})
  if(early){$('extra').hidden=true;$('more').append(el('p','Close-up round available now. The ten shirt rounds will follow here.'))}
+ on('shortlist',showPicks)
  let first=at
- await sync()
+ const restore=load('round66-picks').then(async b=>{
+  const data=JSON.parse(dec(b))
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(room))
+  if([...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('')===data.scope)selection=data
+ }).catch(()=>{})
+ await Promise.all([sync(),restore])
+ if(new URLSearchParams(location.search).get('view')==='picks'&&!modal.open&&at===first){showPicks();return}
  if(first===at&&shown!==3&&expanded<0&&!modal.open&&votes[pairs[first].id]?.p){let n=nextFree(first);if(n>=0)go(n,false);else results()}
 }
 start().catch(()=>{$('match').textContent='Reopen the full private review link.';$('state').textContent='Unable to load'})
