@@ -1,15 +1,81 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#101311"><title>Venture · Pinstripe round robin</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#101311"><title>Venture · Pinstripe round robin</title>
 <style>
-*{box-sizing:border-box}body{background:#101311;color:#faf8f3;margin:0 auto;font:15px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;max-width:1050px}header,nav,.row,.pick,.bar,footer{display:flex;align-items:center;gap:7px}header{padding:9px 12px;position:sticky;top:0;background:#101311;z-index:3;border-bottom:1px solid #313732}header b{font:italic bold 23px Georgia;margin-right:auto}button,select,a,input,textarea{font:inherit;color:inherit;touch-action:manipulation}button,select{border:1px solid #404841;border-radius:10px;background:#1d221f;padding:7px 11px;min-height:40px;font-size:14px;font-weight:550;cursor:pointer}select{max-width:39%}button:hover,a:hover{border-color:#c8d4bf}button:disabled{opacity:.45}a{color:#d6ecbc;text-underline-offset:3px}aside{font-size:13px;color:#c6cdc5}.bar{justify-content:space-between;padding:8px 12px;min-height:37px}main{margin:auto;max-width:750px}.bar>span{font-size:14px}#frame{width:min(100%,calc((100svh - 298px)*.8));min-width:min(100%,262px);aspect-ratio:4/5;margin:auto;position:relative;background:#090a09;overflow:hidden;touch-action:pan-y pinch-zoom;cursor:zoom-in}#frame img{height:100%;width:100%;object-fit:cover;display:block}#frame.contain img{object-fit:contain}#frame.zoom img{position:absolute;object-fit:fill;height:auto}#mark{position:absolute;right:9px;top:9px;background:#101311be;border-radius:16px;padding:5px 10px;color:white;font-size:13px}#tag{position:absolute;left:0;bottom:0;background:#101311bf;padding:4px 8px;font-size:12px}#loader{position:absolute;inset:42% 0 auto;text-align:center}nav,.row,.pick,footer{justify-content:center}nav{margin:8px auto}nav button{min-width:44px}.row,.pick,footer{padding:0 10px;max-width:540px;margin:8px auto}.row button,.pick button{flex:1}.pick button{background:#d3efb7;border:0;color:#142312;min-height:47px;font-size:16px}.pick button+button+button{background:#343a34;color:#fff}button[aria-pressed=true],.pick button[aria-pressed=true]{background:#f7f4ec;color:#101410;box-shadow:inset 0 0 0 2px #89b97b}footer{justify-content:space-between;font-size:13px;gap:10px}footer button{padding:6px;min-width:46px}small{display:block;color:#b3bdb4;margin-top:4px}dialog{color:inherit;background:#151a17;border:1px solid #505852;padding:0;width:min(100%,930px);max-width:100%;max-height:96dvh;overscroll-behavior:contain;border-radius:12px}dialog::backdrop{background:#000c}dialog header{justify-content:space-between}#panel{padding:12px}dialog h3{font-size:17px;margin:18px 0 8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,43%),1fr));gap:10px}.grid button{padding:0;overflow:hidden;text-align:left;border-radius:6px}.grid span{display:block;padding:6px 8px}.grid img{width:100%;height:auto;display:block}figure{margin:0}.detail{aspect-ratio:2.2;position:relative;display:block;overflow:hidden;background:#080a09}.detail img{position:absolute;height:auto}.big{display:block;max-height:78dvh;max-width:100%;margin:auto}textarea{width:100%;display:block;padding:10px;font-size:16px;background:#080b09;border:1px solid #535951;border-radius:6px;margin:6px 0 15px}pre{white-space:pre-wrap;font:14px/1.5 system-ui;color:#d4ddd3}.list{display:flex;flex-wrap:wrap;gap:7px}p{margin:9px 0 15px;color:#cad0c9}#more{margin:30px auto 12px;padding:0 12px;text-align:center}#more button{margin:3px}.tally{height:3px;background:#333a33}.tally div{height:100%;background:#cce99a}button.active{border-color:#cce99a;color:#d2f19a}#sync{cursor:pointer}#progress{font-size:13px}#frame img[hidden],[hidden]{display:none!important}body:has(dialog[open]){overflow:hidden}@media(max-width:430px){header b{font-size:20px}button,select{font-size:13px;padding:7px 9px}nav{gap:5px}header{gap:5px}header,footer,.bar,.row,.pick{padding-left:8px;padding-right:8px}.pick button{font-size:14px;padding:6px}.bar span{font-size:13px}}@media(max-width:365px){header b{font-size:16px}header select{max-width:32%}button{padding:6px}.pick button{font-size:13px}footer{gap:4px}}
-.cloth .detail{aspect-ratio:1.04}.grid button:focus-visible{outline:2px solid #cce99a}</style>
-<header><b>Venture</b><select aria-label="Select slide" id="groups"></select><button id="lineup">All flaps</button><button id="scores">Results</button></header>
-<div class="tally"><div id="fill"></div></div>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#101311;--ink:#faf8f3;--green:#d3efb7;--border:#404841;--muted:#bdc6bf}
+body{background:var(--paper);color:var(--ink);margin:0;font:15px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,select,a,textarea{font:inherit;color:inherit;touch-action:manipulation}
+button,select{min-height:38px;background:#1d221f;border:1px solid var(--border);padding:6px 10px;font-size:14px;font-weight:550;cursor:pointer;border-radius:9px}
+button:disabled{opacity:.44;cursor:default}
+button[aria-pressed=true]{color:#142312;background:var(--green)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+a{color:var(--green);text-underline-offset:3px}
+main{height:100vh;height:100dvh;min-height:420px;width:min(100%,max(430px,74dvh),820px);margin:auto;display:grid;grid-template-rows:auto 2px minmax(0,1fr) auto auto auto auto}
+#top,footer,dialog header,.row{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#top{position:sticky;top:0;z-index:3;background:var(--paper);padding:3px 6px}
+#top button,footer button{border:0;background:transparent;font-size:13px;white-space:nowrap;padding:0 7px}
+#top #menu{font-size:16px;min-width:36px;letter-spacing:1px}
+#top b{font:italic 700 21px Georgia}
+#groups{font-size:13px;padding:4px 6px;min-height:34px;max-width:29%}
+#match{white-space:nowrap;font-size:13px;color:var(--muted);margin-right:auto;margin-left:4px}
+.tally{background:#303631}.tally div{background:var(--green);height:100%;width:0}
+#stage{position:relative;display:grid;place-items:center;container-type:size;min-height:0;background:#090b0a}
+#frame{position:relative;width:100%;height:100%;overflow:hidden;touch-action:pan-y pinch-zoom;cursor:zoom-in}
+#frame img{display:block;width:100%;height:100%;object-fit:contain}
+#frame.square img{width:min(100cqw,80cqh);height:min(125cqw,100cqh);object-fit:cover;position:absolute;inset:0;margin:auto}
+#loader{position:absolute;inset:48% 0 auto;text-align:center}
+nav{position:absolute;top:7px;left:7px;right:7px;display:flex;justify-content:space-between;pointer-events:none}
+nav>div,nav>#crop{display:flex;align-items:center;background:rgb(12 15 13 / 78%);border:1px solid #ffffff42;border-radius:20px;padding:2px;pointer-events:auto}
+nav button{border:0;background:none;border-radius:20px;padding:0 11px;min-width:39px;min-height:31px;font-size:13px}
+nav button[aria-pressed=true]{background:#f7f5ed;color:#141b16}
+nav>#crop{justify-content:center;min-width:52px;padding:0 10px}
+.pick,#strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:0 5px}
+.pick{padding:6px 5px}
+.pick button{font-size:16px;font-weight:650;min-height:44px;padding:0 2px;border:0;background:#303632}
+.pick button:nth-child(-n+2){background:var(--green);color:#142312}
+.pick button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #86bbf6}
+#strip button{padding:0;min-width:0;border:0;border-radius:6px;background:#1f2522;overflow:hidden;position:relative}
+#strip span{display:block;line-height:22px;color:#f6f7f3;font-size:12px;font-weight:550;white-space:nowrap}
+#strip button[aria-pressed=true] span{color:#142312;background:var(--green)}
+#strip button[aria-pressed=true]{outline:2px solid var(--green);outline-offset:-2px}
+#strip figure{aspect-ratio:1.76}
+#strip figure,#inspect figure{margin:0;position:relative;overflow:hidden;background:#182230}
+#strip img,#inspect img{position:absolute;display:block;height:auto;max-width:none}
+#strip figure.pending:after{content:'…';position:absolute;inset:25% 0 auto}
+#strip figure.failed:after{content:'Retry';font-size:12px;position:absolute;inset:28% 0 auto}
+#inspect{border:0;border-radius:0;margin:0 0 5px;padding:0;display:block;background:#090b0a}
+#inspect figure{height:min(21dvh,55vw);aspect-ratio:1.85;max-width:100%;margin:auto}
+footer{padding:2px 5px 3px}
+footer #sync{font-size:11px;line-height:1.1;color:var(--muted);white-space:normal;min-width:0;flex:1;padding:0 2px}
+#progress{display:block;color:var(--ink);font-size:12px;font-weight:600;margin-bottom:1px}
+#more{margin:0 0 0 auto;inset:46px max(6px,calc((100vw - 750px)/2)) auto auto;background:#191e1b;border:1px solid var(--border);padding:5px;border-radius:11px;box-shadow:0 10px 35px #0005}
+#more button{display:block;width:100%;text-align:left;padding:10px 15px;border:0;background:transparent}
+#more button:hover,footer button:hover,#top button:hover{background:#29302b}
+[hidden]{display:none!important}
+.row{gap:8px;margin:10px auto;max-width:540px}
+.row button{flex:1}dialog header{padding:8px 12px;position:sticky;top:0;background:#151a17;z-index:4}
+dialog{color:inherit;background:#151a17;border:1px solid #505852;padding:0;width:min(100%,930px);max-width:100%;max-height:96dvh;overscroll-behavior:contain;border-radius:12px}dialog::backdrop{background:#000c}dialog header{justify-content:space-between}#panel{padding:12px}dialog h3{font-size:17px;margin:18px 0 8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,43%),1fr));gap:10px}.grid button{padding:0;overflow:hidden;text-align:left;border-radius:6px}.grid span{display:block;padding:6px 8px}.grid img{width:100%;height:auto;display:block}figure{margin:0}.detail{aspect-ratio:2.2;position:relative;display:block;overflow:hidden;background:#080a09}.detail img{position:absolute;height:auto}.big{display:block;max-height:78dvh;max-width:100%;margin:auto}textarea{width:100%;display:block;padding:10px;font-size:16px;background:#080b09;border:1px solid #535951;border-radius:6px;margin:6px 0 15px}pre{white-space:pre-wrap;font:14px/1.5 system-ui;color:#d4ddd3}
+.list{display:flex;flex-wrap:wrap;gap:7px}p{margin:9px 0 15px;color:#cad0c9}
+.cloth .detail{aspect-ratio:1.04}body:has(dialog[open]){overflow:hidden}
+@media(max-width:520px){#top b{display:none}}
+@media(max-width:370px){#top,footer{gap:2px;padding-inline:3px}#top button,footer button{font-size:12px;padding:0 4px}#match,#groups{font-size:12px}#strip span{font-size:11px}.pick button{font-size:14px}}
+@media(max-height:660px){.pick button{min-height:39px}.pick{padding-block:4px}#top,footer{padding-block:0}#strip span{line-height:19px}}
+@media(min-aspect-ratio:1/1) and (max-height:620px){
+main{width:100%;height:100dvh;min-height:310px;grid-template-columns:minmax(0,1fr) min(49%,450px);grid-template-rows:auto 2px 1fr auto auto auto;gap:0}
+#stage{grid-area:1/1/7/2}#top,.tally,.pick,#inspect,#strip,footer{grid-column:2}
+#top b{display:none}.pick{align-self:end}#top,footer{gap:2px;padding:1px}#top button,footer button{font-size:12px;padding-inline:4px}#inspect figure{height:27dvh}
+}
+</style>
 <main>
-<div class="bar"><span id="match">Opening round robin…</span><aside id="sync">Connecting</aside></div>
-<div id="frame" aria-label="Swipe to compare, tap for full size" role="button" tabindex="0"><span id="loader"></span><img id="photo" alt="" hidden><span id="mark"></span><span id="tag"></span></div>
-<nav><button id="one">1</button><button id="two">2</button><button id="orig">Original</button><button id="crop">4:5</button><button id="detail">Flap</button></nav>
+<header id="top"><b>Venture</b><select aria-label="Select slide" id="groups"></select><span id="match">Loading…</span><button id="lineup">All flaps</button><button id="scores">Results</button><button id="menu" aria-label="More options" popovertarget="more">•••</button></header>
+<div class="tally"><div id="fill"></div></div>
+<div id="stage">
+<div id="frame" aria-label="Swipe to compare, tap for full size" role="button" tabindex="0"><span id="loader"></span><img id="photo" alt="" hidden></div>
+<nav aria-label="Photo"><div><button id="one" aria-label="Photo 1">1</button><button id="two" aria-label="Photo 2">2</button><button id="orig">Original</button></div><button id="crop">4:5</button></nav>
+</div>
 <div class="pick"><button data-p="a">Pick 1</button><button data-p="b">Pick 2</button><button data-p="both">Both</button><button data-p="none">Neither</button></div>
-<footer><button id="back">‹ Back</button><button id="notes">Notes</button><span id="progress"></span><button id="next">Skip ›</button></footer>
-<aside style="text-align:center">Swipe between 1 and 2 · Tap the photo for full size</aside>
-<div id="more"><button id="keeps">D6 keeps</button><button id="extra">Close-up</button><button id="preview">Preview carousel</button><button id="rules">How it works</button><button id="export">Save answers</button></div>
-</main><dialog id="modal"><header><strong id="heading"></strong><button id="close">Close</button></header><div id="panel"></div></dialog><script src="round66.js?v=3"></script></html>
+<button id="inspect" hidden aria-label="Close enlarged flap"></button>
+<div id="strip" role="group" aria-label="Compare flaps"></div>
+<footer><button id="back">‹ Back</button><button id="notes">Notes</button><button id="sync"><span id="progress"></span><span id="state">Connecting</span></button><button id="preview">Preview</button><button id="next">Skip ›</button></footer>
+</main>
+<div id="more" popover><button id="keeps">D6 keeps</button><button id="extra">Close-up</button><button id="rules">How it works</button><button id="export">Save answers</button></div>
+<dialog id="modal"><header><strong id="heading"></strong><button id="close">Close</button></header><div id="panel"></div></dialog><script src="round66.js?v=4"></script></html>

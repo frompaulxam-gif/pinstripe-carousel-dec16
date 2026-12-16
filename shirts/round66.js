@@ -21,12 +21,12 @@ async function sync(){
  if(!res.ok)throw Error()
  let check=await remote();if(!Object.keys(snap).every(k=>check[k]?.t>=snap[k].t))throw Error();merge(check)}
  if(JSON.stringify(votes)!==JSON.stringify(snap))queued=true
- $('sync').textContent=queued?'Saving…':'Synced'
- }catch{$('sync').textContent=local()?'Saved here · Retrying':'Offline · Save answers';requestSync(8000)}
+ $('state').textContent=queued?'Saving…':'Synced'
+ }catch{$('state').textContent=local()?'Saved here · Retrying':'Offline · Save answers';requestSync(8000)}
  finally{busy=false;if(queued){queued=false;requestSync(50)}}
 }
 const A='ABCDEF',pairs=[],G=[],el=(tag,text,cls)=>{let x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x},btn=(s,fn)=>{let b=el('button',s);b.onclick=fn;return b},panel=$('panel'),modal=$('modal'),on=(s,fn)=>$(s).onclick=fn
-let keeps,early,at=0,side=0,zoom=false,fit=false,shown=0,last=-1,serial=0,historyStack=[],active,lock=false,seenFirst=false
+let keeps,early,at=0,side=0,fit=true,shown=0,detailsReady=false,last=-1,serial=0,historyStack=[],active,lock=false,expanded=-1
 function current(){return pairs[at]}
 function build(){
  D.forEach((d,k)=>{
@@ -44,13 +44,13 @@ function build(){
 }
 function local(){try{localStorage.setItem(key,JSON.stringify(votes));return true}catch{return false}}
 function merge(r){for(let [k,v] of Object.entries(r))if(v?.t>(votes[k]?.t||0))votes[k]=v;local();status()}
-function setVote(k,v){votes[k]={...votes[k],...v,t:Math.max(Date.now(),1+(votes[k]?.t||0))};local();status();$('sync').textContent='Saving…';requestSync(220)}
+function setVote(k,v){votes[k]={...votes[k],...v,t:Math.max(Date.now(),1+(votes[k]?.t||0))};local();status();$('state').textContent='Saving…';requestSync(220)}
 function status(){
  let m=current();if(!m)return
  let n=pairs.filter(p=>votes[p.id]?.p).length
  $('progress').textContent=n+' / '+pairs.length
  $('fill').style.width=n/pairs.length*100+'%'
- document.querySelectorAll('[data-p]').forEach(b=>{b.setAttribute('aria-pressed',votes[m.id]?.p===b.dataset.p);b.disabled=lock||shown!==3})
+ document.querySelectorAll('[data-p]').forEach(b=>{b.setAttribute('aria-pressed',votes[m.id]?.p===b.dataset.p);b.disabled=lock||(!detailsReady&&shown!==3)})
  $('next').textContent=votes[m.id]?.p?'Next ›':'Skip ›'
  $('notes').textContent='Notes'+([m.a,m.b].some(n=>votes[m.d.id+'-'+A[n]]?.note)?' •':'')
  $('back').disabled=!historyStack.length&&at===0
@@ -79,17 +79,74 @@ function image(h,label,focus){
  im.dataset.h=h;lazy.observe(im);return im
 }
 const lazy=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){let im=e.target;lazy.unobserve(im);paint(im,im.dataset.h).catch(()=>im.alt='Tap to retry')}}),{rootMargin:'150px'})
+// Normalised centres and crop widths for the original and the six blind takes.
+// Fractions follow the source frame, independent of the optional 4:5 view.
+function flapFocus(d,index){
+ let [x,y,w]=d.focus
+ w=({C117:.087,S05:.091,C07:.103,C145:.094,Detail:.53})[d.id]||w*.78
+ if(d.id==='C22'&&index===1){x+=.007;y+=.033}
+ if(d.id==='C72'&&index===1){x+=.002;y-=.009}
+ if(d.id==='C77'&&index===1)x-=.011
+ if(d.id==='C145')y-=.002
+ return [x,y,w]
+}
+function enlarge(index){
+ expanded=index
+ const slot=$('inspect'),buttons=[...$('strip').children]
+ slot.hidden=index<0
+ slot.replaceChildren()
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+ if(index<0)return
+ const b=buttons[index],crop=b.querySelector('figure').cloneNode(true)
+ slot.setAttribute('aria-label','Close enlarged '+b.textContent)
+ slot.append(crop)
+}
+function renderStrip(m){
+ const {d,a,b}=m,strip=$('strip')
+ enlarge(-1);strip.replaceChildren()
+ const entries=[
+  [macro,'Real flap',[.483,.63,.53]],
+  [d.orig,'Original flap',flapFocus(d,-1)],
+  [d.takes[a].h,'Flap 1',flapFocus(d,a)],
+  [d.takes[b].h,'Flap 2',flapFocus(d,b)]
+ ]
+ for(const [i,[hash,label,[x,y,w]]] of entries.entries()){
+  const box=el('figure',null,'pending'),im=el('img'),button=btn('',()=>{
+   if(box.className==='failed'){loadCrop();return}
+   if(box.className)return
+   if(expanded===i){enlarge(-1);return}
+   enlarge(i)
+   if(i>0)show(i===1?2:i-2)
+  })
+  im.alt=''
+  im.style.cssText='width:'+100/w+'%;left:'+(50-100*x/w)+'%;top:50%;transform:translateY('+(-y*100)+'%)'
+  button.setAttribute('aria-pressed','false')
+  button.setAttribute('aria-controls','inspect')
+  box.append(im);button.append(box,el('span',label));strip.append(button)
+  async function loadCrop(){
+   box.className='pending'
+   try{
+    await paint(im,hash)
+    if(!button.isConnected)return
+    box.className=''
+    detailsReady=!strip.querySelector('.pending,.failed')
+    status()
+   }catch{box.className='failed'}
+  }
+  loadCrop()
+ }
+}
 function go(n,record=true){
  if(n<0){results();return}
  if(record&&n!==at)historyStack.push(at)
- at=n;shown=0;side=0;lock=false;zoom=false;
- let m=current();$('groups').value=m.d.start;$('match').textContent=(m.d.id==='Detail'?'Close-up':'Slide '+m.d.slot+' · '+m.d.id)+'   /   Pair '+m.num+' of 15'
+ at=n;shown=0;side=0;lock=false;detailsReady=false;
+ let m=current();$('groups').value=m.d.start;$('match').textContent='Pair '+m.num+'/15'
  try{localStorage.setItem(key+'-current',current().id)}catch{}
- status();show(0);file(m.d.takes[m.b].h).catch(()=>{})
+ status();show(0);renderStrip(m)
  window.scrollTo(0,0)
 }
 function pick(v){
- if(lock||shown!==3)return
+ if(lock||(!detailsReady&&shown!==3))return
  let m=current(),n=at;lock=true;setVote(m.id,{p:v})
  setTimeout(()=>{if(at!==n)return;lock=false;status()
  let free=nextFree(at+1)
@@ -97,16 +154,18 @@ function pick(v){
  go(free)},200)
 }
 function show(s){
+ const detailIndex=s===2?1:s+2
+ if(expanded>0&&expanded!==detailIndex){
+  const target=$('strip').children[detailIndex]
+  enlarge(target&&!target.firstChild.className?detailIndex:-1)
+ }
  side=s
  let m=current(),d=m.d,h=s===2?d.orig:d.takes[s?m.b:m.a].h
  active=h;let token=++serial,im=$('photo')
  im.hidden=true;im.style.cssText='';im.alt=s===2?'Approved original':'Photo '+(s+1)
- $('mark').textContent=s===2?'Original':s+1+' / 2'
- $('tag').textContent=zoom?'Flap detail':fit?'Full frame':'4:5'
- $('frame').className=zoom?'zoom':fit?'contain':''
- if(zoom){let [x,y,w]=d.focus;w*=1.3;if(d.id!=='Detail')y+=.045;im.style.cssText='width:'+100/w+'%;left:'+(50-100*x/w)+'%;top:50%;transform:translateY('+(-100*y)+'%)'}
+ $('frame').className=fit?'':'square'
  for(let [j,k] of ['one','two','orig'].entries())$(k).setAttribute('aria-pressed',s===j)
- $('detail').setAttribute('aria-pressed',zoom);$('crop').textContent=fit?'4:5':'Full'
+ $('crop').textContent=fit?'4:5':'Full'
  $('loader').textContent='Loading…'
  paint(im,h).then(()=>{if(token!==serial)return;im.hidden=false;$('loader').textContent='';if(s<2)shown|=1<<s;status()}).catch(()=>{if(token===serial)$('loader').textContent='Tap to retry'})
 }
@@ -136,7 +195,10 @@ function lineup(d,cloth=false){
  }
  let add=(h,s,f)=>tile(g,h,s,f,()=>full(h,s,()=>lineup(d,cloth)))
  add(macro,'Real shirt',cloth?[.483,.72,.73]:[.483,.63,.57]);if(d.id!=='Detail')add(d.orig,'Approved '+d.id,focus);else add(macro,cloth?'Real shirt · detail':'Top seam · real shirt',cloth?[.47,.735,.44]:[.466,.585,.41])
- d.takes.forEach((t,i)=>add(t.h,'Take '+A[i],focus))
+ d.takes.forEach((t,i)=>{
+  const [x,y]=flapFocus(d,i)
+  add(t.h,'Take '+A[i],[x,y+(focus[1]-d.focus[1]),focus[2]])
+ })
  panel.append(el('h3','Full frames'))
  g=el('div',null,'grid');panel.append(g)
  d.takes.forEach((t,i)=>add(t.h,'Take '+A[i],null))
@@ -223,14 +285,17 @@ async function start(){
  for(let [s,id] of ['one','two','orig'].entries())on(id,()=>show(s))
  on('extra',()=>{let n=G[G.length-1].start;let j=pairs.slice(n,n+15).findIndex(p=>!votes[p.id]?.p);go(n+Math.max(0,j))})
  on('keeps',()=>{open('D6 · Saved keeps');let g=el('div',null,'grid');panel.append(g);for(let k of keeps)tile(g,k.h,k.id+(k.rating?' · '+k.rating+'/10':''),null,()=>full(k.h,k.id,()=>$('keeps').click()));panel.append(el('p','Already kept. These two photos are outside the new vote.'))})
- on('crop',()=>{fit=!fit;zoom=false;show(side)});on('detail',()=>{zoom=!zoom;show(side)})
+ on('crop',()=>{fit=!fit;show(side)})
+ on('inspect',()=>enlarge(-1))
+ $('more').addEventListener('click',()=> $('more').hidePopover())
+ $('frame').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('frame').click()}}
  on('close',shut);on('lineup',()=>lineup(current().d));on('scores',results);on('preview',()=>preview(0));on('notes',notes)
  on('frame',()=>{if(Date.now()-last<400)return;if($('photo').hidden){show(side);return}full(active,current().d.id+' · '+$('photo').alt)})
  swipe($('frame'),()=>show(side===0?1:0),()=>show(side===1?0:1))
  on('back',()=>go(historyStack.length?historyStack.pop():Math.max(0,at-1),false))
  on('next',()=>{let n=nextFree(at+1);if(n===at||n<0)results();else go(n)})
  on('sync',sync)
- on('rules',()=>{open('How to vote');for(let s of ['Ten shirt photos and a close-up. Three OpenAI and three Antigravity takes per round. Each take faces the other five once. That makes 15 pairs per photo and 165 in total. The solo duffel stays at slide 8.','Swipe to view both photos before choosing. Pick 1 or 2 for one point, Both for one point each or Neither for zero. Skip leaves the pair open. Back lets you change a vote.','Original shows the source photo. Tap Flap to compare the same area or All flaps to see the real shirt, the original and all six takes. Notes follow each photo.','Results shows your scores and every pair. Select a tied leader for your preview. Unfinished slides show the originals. Wait for Synced before switching devices.'])panel.append(el('p',s))})
+ on('rules',()=>{open('How to vote');for(let s of ['Ten shirt photos and a close-up. Three OpenAI and three Antigravity takes per round. Each take faces the other five once. That makes 15 pairs per photo and 165 in total. The solo duffel stays at slide 8.','Swipe between photos or compare the four flap details under the voting buttons. Pick 1 or 2 for one point, Both for one point each or Neither for zero. Skip leaves the pair open. Back lets you change a vote.','Original shows the source photo. Tap any flap to enlarge it below the photo. Tap it again to close. All flaps shows every take with the real shirt. Notes follow each photo.','Results shows your scores and every pair. Select a tied leader for your preview. Unfinished slides show the originals. Wait for Synced before switching devices.'])panel.append(el('p',s))})
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pick(b.dataset.p))
  on('export',()=>{let u=URL.createObjectURL(new Blob([JSON.stringify({votes,comparison:comparison(),rounds:G.map(d=>({id:d.id,...score(d)}))},null,2)],{type:'application/json'}));let a=el('a');a.href=u;a.download='Venture-rounds.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)})
  document.onkeydown=e=>{if(modal.open)return;if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft'||e.key==='1')show(0);if(e.key==='ArrowRight'||e.key==='2')show(1)}
@@ -238,6 +303,6 @@ async function start(){
  if(early){$('extra').hidden=true;$('more').append(el('p','Close-up round available now. The ten shirt rounds will follow here.'))}
  let first=at
  await sync()
- if(first===at&&shown!==3&&!modal.open&&votes[pairs[first].id]?.p){let n=nextFree(first);if(n>=0)go(n,false);else results()}
+ if(first===at&&shown!==3&&expanded<0&&!modal.open&&votes[pairs[first].id]?.p){let n=nextFree(first);if(n>=0)go(n,false);else results()}
 }
-start().catch(()=>{$('match').textContent='Reopen the full private review link.';$('sync').textContent='Unable to load'})
+start().catch(()=>{$('match').textContent='Reopen the full private review link.';$('state').textContent='Unable to load'})
