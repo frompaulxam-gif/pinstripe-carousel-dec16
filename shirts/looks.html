@@ -464,7 +464,7 @@ document.addEventListener("keydown",e=>{
 async function boot(){
  if(!/^[a-f0-9]{40}$/.test(room)||!/^[a-f0-9]{64}$/.test(hex))throw Error();
  cipher=await crypto.subtle.importKey("raw",Uint8Array.from(hex.match(/../g),s=>parseInt(s,16)),"AES-GCM",false,["decrypt","encrypt"]);
- let d=JSON.parse(decode(await asset("looks-feed")));
+ let d=JSON.parse(decode(await asset("looks2-feed")));
  all=d.items.map((x,i)=>({...x,ver:i%4}));cats=d.groups;order=d.order;feedTitle=d.title;
  let pos;try{pos=localStorage.getItem(STORE_KEY+"-pos");grouped=localStorage.getItem(STORE_KEY+"-order")==='1'}catch{}
  items=sorted();build();go(Math.max(0,items.findIndex(x=>x.id===pos)),true);
