@@ -1,0 +1,123 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#101412"><meta name=referrer content=no-referrer><title>Venture · Final carousel</title>
+<style>
+:root{color-scheme:dark;--bg:#101412;--fg:#faf8ef;--lime:#d5efba;--line:#353d37;--dim:#b5bdb5;font:15px/1.35 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--fg);background:var(--bg)}
+*{box-sizing:border-box}body,h1,p{margin:0}button,a,textarea{font:inherit;color:inherit}button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button{background:#232b26;border:0;border-radius:10px;padding:0 12px;min-height:43px;font-weight:580;cursor:pointer}button:disabled{opacity:.35;cursor:default}button:active{opacity:.76}button:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}.clear{background:none;padding:0 6px}.main{background:var(--lime);color:#102215}.outline{border:1px solid #58615b;background:transparent}.row,header,footer,nav{display:flex;align-items:center;gap:7px}.spread,header{justify-content:space-between}
+header,footer{position:sticky;z-index:3;background:var(--bg);padding:6px 12px}header{top:0;border-bottom:1px solid var(--line);padding-top:max(6px,env(safe-area-inset-top))}footer{bottom:0;border-top:1px solid var(--line);padding-bottom:max(9px,env(safe-area-inset-bottom))}footer button,.grow{flex:1}header em{font:italic bold 24px Georgia}main{margin:auto;max-width:1060px}small,.muted{color:var(--dim);font-size:13px}#status{font-size:12px;color:var(--dim);min-height:36px}.lime,#status.ok{color:var(--lime)}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 8px}#board{padding:16px 12px 20px}.label{font-size:11px;text-transform:uppercase;letter-spacing:.13em;font-weight:650;color:var(--lime)}h1{font:normal 29px/1.2 Georgia;margin:4px 0}p{margin:6px 0 14px}.shot{position:relative;width:100%;padding:0;display:block;aspect-ratio:4/5;overflow:hidden;background:#222925;border-radius:4px}.shot img,.frame img{height:100%;width:100%;display:block;object-fit:cover}.num{background:#101412cc;color:#fff;position:absolute;top:6px;left:6px;border-radius:20px;font-size:12px;padding:4px 8px;font-variant-numeric:tabular-nums}.caption{margin:6px 0 4px}.caption b{font-size:14px}.caption small{font-size:11px}.tools{display:flex;gap:4px}.tools button{min-height:37px;padding:0 4px;font-size:13px;flex:1}.tools .move{font-size:19px;flex:.65}.tools .drop{color:#edc8b5;flex:1.4}.sep{margin:20px 0 10px;border-top:1px solid var(--line);padding-top:14px}#viewer{height:100dvh;display:flex;flex-direction:column;max-width:920px;margin:auto}.stage{flex:1;min-height:0;display:grid;place-items:center;position:relative;background:#070907;touch-action:pan-y pinch-zoom;container-type:size}.frame{position:relative;width: min(100cqw,80cqh);aspect-ratio:4/5;overflow:hidden;cursor:zoom-in}.frame.fit{height:100%;width:100%;aspect-ratio:auto}.frame.fit img{object-fit:contain}.counter{position:absolute;top:12px;right:12px;background:#0d0f0dbb;border-radius:20px;padding:4px 10px;font-size:13px}.pager{display:flex;justify-content:space-between;align-items:center;padding:1px 10px}.pager button{min-width:46px;font-size:22px}.dots{display:flex;gap:6px}.dots i{background:#5e655f;border-radius:50%;width:6px;height:6px}.dots .on{background:var(--lime);transform:scale(1.4)}.strip{display:flex;gap:6px;max-width:620px;width:100%;padding:0 9px 6px;margin:auto}.flap{flex:1;padding:0;overflow:hidden;font-size:13px;border:1px solid var(--line);line-height:26px}.flap.active{color:#132114;background:var(--lime);border-color:var(--lime)}canvas{width:100%;height:clamp(56px,11dvh,115px);display:block;object-fit:contain;background:#080a09}.sub{padding:0 11px 7px}.sub b{font-size:14px}.sub small{font-size:12px}dialog{max-width:min(95vw,480px);border:1px solid var(--line);padding:18px;background:var(--bg);color:inherit;border-radius:16px;width:100%}dialog::backdrop{background:#000d}textarea{width:100%;background:#1d231f;border:1px solid var(--line);border-radius:7px;min-height:110px;padding:10px;margin:12px 0;font-size:16px}#zoom{max-width:100vw;width:100vw;height:100dvh;max-height:100dvh;background:#070907;padding:0;border:none;border-radius:0}#zoom img{width:100%;height:100%;object-fit:contain}#zoom button{position:fixed;right:10px;top:max(10px,env(safe-area-inset-top));z-index:3}#zoom canvas{height:100%;touch-action:pinch-zoom}#zoom div{overflow:auto;height:100%;width:100%}#zoom .native{width:auto;height:auto;max-width:none}.notice{text-align:center;padding:15vh 18px}.footnote{text-align:center;margin:18px 0 0}.saved{padding:10px 0}.hidden,[hidden]{display:none!important}
+@media(max-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:380px){button{font-size:13px;padding:0 8px}.caption small{font-size:10px}.caption b{font-size:13px}.row{gap:4px}#board{padding:12px 8px}.tools button{min-height:35px}h1{font-size:25px}}
+</style>
+<main id="app"><div class=notice>Opening your carousel…</div></main><dialog id="box"></dialog><dialog id="zoom"></dialog>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),box=$('#box'),zoom=$('#zoom'),params=new URLSearchParams(location.hash.slice(1)),hex=params.get('k')||'',room=params.get('r')||'',key='lineup17-'+room,endpoint='https://textdb.dev/api/data/ps-'+room+'-lineup17',decode=b=>new TextDecoder().decode(b),from64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+let cipher,plan,all,ids,state,mode='board',cur,fit=false,scrollY0=0,trial,cache={},busy=false,timer,again=false,status='Opening…'
+async function decrypt(b){return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},cipher,b.slice(12))}
+async function seal(body){
+ const iv=crypto.getRandomValues(new Uint8Array(12)),b=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},cipher,new TextEncoder().encode(JSON.stringify(body))))
+ return JSON.stringify({payload:btoa(Array.from([...iv,...b],v=>String.fromCharCode(v)).join(''))})
+}
+function getImage(h){
+ return cache[h]??=(async()=>{
+ let r=await fetch(h+'.bin',{signal:AbortSignal.timeout(35000)});if(!r.ok)throw Error()
+ let b=await decrypt(new Uint8Array(await r.arrayBuffer()))
+ if([...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24)!==h)throw Error()
+ let im=new Image();im.src=URL.createObjectURL(new Blob([b],{type:new Uint8Array(b)[0]===137?'image/png':'image/jpeg'}));await im.decode();return im
+ })().catch(e=>{delete cache[h];throw e})
+}
+function load(){
+ app.querySelectorAll('img[data-h]').forEach(async im=>{try{im.src=(await getImage(im.dataset.h)).src}catch{im.alt='Load failed · tap to retry'; im.onclick=e=>{e.stopPropagation();load()}}})
+ app.querySelectorAll('canvas').forEach(c=>draw(c))
+}
+async function draw(c){
+ let real=c.dataset.h===plan.real,[x,y,z]=real?[.485,.635,.57]:all[c.dataset.id].focus
+ try{let im=await getImage(c.dataset.h),w=im.width*z,h=w*.58;c.width=Math.round(w*2);c.height=Math.round(h*2);c.getContext('2d').drawImage(im,x*im.width-w/2,y*im.height-h/2,w,h,0,0,c.width,c.height)}catch{c.parentElement.title='Retry'}
+}
+const pick=id=>all[id].versions[id==='S06'?state.take:0],num=i=>String(i+1).padStart(2,'0')
+function validate(s){if(!Array.isArray(s.order)||s.order.some(id=>!ids.includes(id))||new Set(s.order).size!==s.order.length||![0,1].includes(s.take)||!Number.isFinite(s.t)||!s.notes)throw Error('Bad draft');return s}
+function paintStatus(s){status=s;let el=$('#status');if(el){el.textContent=s;el.classList.toggle('ok',s==='Synced'||s==='Confirmed')}}
+async function read(){
+ let r=await fetch(endpoint+'?v='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error()
+ let t=(await r.text()).trim();if(!t||t==='{}')return null
+ return validate(JSON.parse(decode(await decrypt(from64(JSON.parse(t).payload)))))
+}
+function save(confirmed=false){
+ state.confirmed=confirmed;state.t=Math.max(Date.now(),state.t+1)
+ localStorage.setItem(key,JSON.stringify(state));paintStatus('Saving…');clearTimeout(timer);timer=setTimeout(sync,150)
+}
+async function sync(){
+ if(busy){again=true;return}busy=true;again=false;clearTimeout(timer)
+ try{
+ let old=await read()
+ if(old&&old.t>state.t){state=old;localStorage.setItem(key,JSON.stringify(state));if(!state.order.includes(cur))mode='board';trial=state.take;render()}
+ if(state.t>(old?.t||0)){
+ let snap=JSON.parse(JSON.stringify(state))
+ let r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:await seal(snap),keepalive:true,signal:AbortSignal.timeout(12000)})
+ if(!r.ok||JSON.stringify(await read())!==JSON.stringify(snap))throw Error()
+ if(snap.t!==state.t)again=true
+ }
+ if(!again)paintStatus(state.confirmed?'Confirmed':'Synced')
+ }catch{paintStatus('Offline · retry');timer=setTimeout(sync,5500)}
+ finally{busy=false;if(again)sync()}
+}
+const statusHtml=()=>'<button id=status class=clear onclick="sync()">'+status+'</button>'
+function card(id,i){
+ let v=pick(id),x=all[id],k=ids.indexOf(id)
+ return `<article data-id="${id}"><button class=shot onclick="openShot(${k})" aria-label="Inspect ${v.label}"><img data-h="${v.h}" alt="${x.name}"><span class=num>${i<0?'Out':num(i)}</span></button><div class="caption row spread"><b>${x.name}</b><small>${v.label}${state.notes[id]?' •':''}</small></div>
+ <div class=tools>${i<0?`<button onclick="restore(${k})">Restore</button>`:`<button class=move aria-label="Move earlier" onclick="move(${i},-1)" ${i===0?'disabled':''}>←</button><button class=move aria-label="Move later" onclick="move(${i},1)" ${i===state.order.length-1?'disabled':''}>→</button><button class=drop onclick="drop(${i})">Remove</button>`}</div></article>`
+}
+function board(){
+ let list=state.order,out=ids.filter(id=>!list.includes(id))
+ app.innerHTML=`<header><em>Venture</em><nav>${statusHtml()}<button class=outline onclick="openShot(6)">Tree flap</button></nav></header>
+ <section id=board><div class=label>Pinstripe &nbsp; / &nbsp; Photo selection</div><h1>${state.confirmed?'Confirmed':'Proposed'} carousel · ${list.length}</h1><p class=muted>Tap a photo to check the full frame and flap. Use the arrows to reorder. Grain and colour come next.</p>
+ <div class=grid>${list.map(card).join('')}</div>
+ ${out.length?`<div class="sep label">Set aside</div><div class=grid>${out.map(id=>card(id,-1)).join('')}</div>`:''}
+ <div class=footnote><button class=clear onclick="notes('all')">Carousel notes${state.notes.all?' •':''}</button></div></section>
+ <footer><button id=preview class=outline onclick="preview()" ${list.length?'':'disabled'}>Preview 4:5</button><button id=confirm class=main onclick="confirmList()" ${list.length?'':'disabled'}>${state.confirmed?'View selection':'Confirm photos'}</button></footer>`
+}
+function confirmList(){
+ box.innerHTML=`<div class=label>Final photos · ${state.order.length}</div><h1>${state.confirmed?'Your selection':'Confirm this order?'}</h1><p>${state.order.map(id=>pick(id).label).join(' &nbsp;·&nbsp; ')}</p><p class=muted>Only the photo choices and order are saved. You can still change them before finishing.</p><div class=row><button onclick="box.close()">Back</button>${state.confirmed?'':'<button class="main grow" id=send onclick="confirmNow()">Confirm selection</button>'}</div>`;box.showModal()
+}
+function confirmNow(){save(true);box.close();render();sync()}
+function notes(id){
+ box.innerHTML='<h1></h1><textarea maxlength=1500 placeholder="Add a note"></textarea><div class=row><button class="grow main" onclick="box.close()">Done</button></div>'
+ box.querySelector('h1').textContent=id==='all'?'Carousel notes':pick(id).label
+ let ta=box.querySelector('textarea');ta.value=state.notes[id]||'';ta.oninput=()=>{state.notes[id]=ta.value;save()};box.onclose=()=>{box.onclose=null;render()};box.showModal()
+}
+function move(i,d){let o=state.order;[o[i],o[i+d]]=[o[i+d],o[i]];save();render()}
+function drop(i){state.order.splice(i,1);save();if(mode!=='board')back();else render()}
+function restore(k){state.order.push(ids[k]);save();render()}
+function back(){mode='board';render();scrollTo(0,scrollY0)}
+function openShot(k){if(mode==='board')scrollY0=scrollY;cur=ids[k];mode='inspect';fit=true;trial=state.take;render();scrollTo(0,0)}
+function preview(){if(mode==='board')scrollY0=scrollY;cur=state.order[0];mode='preview';fit=false;render();scrollTo(0,0)}
+function step(d){let i=state.order.indexOf(cur);if(!state.order[i+d])return;cur=state.order[i+d];trial=state.take;render()}
+function showFlap(v,label,n){
+ const active=n===trial,action=n<0||active?'enlarge(this)':`trial=${n};render()`
+ return `<button class="flap ${active?'active':''}" onclick="${action}"><canvas data-h="${v.h}" data-id="${cur}"></canvas>${label}</button>`
+}
+function enlarge(btn){
+ let c=btn.querySelector('canvas');zoom.innerHTML='<button onclick="zoom.close()">Close</button><canvas></canvas>';let a=zoom.querySelector('canvas');a.width=c.width;a.height=c.height;a.getContext('2d').drawImage(c,0,0);zoom.showModal()
+}
+async function full(h){
+ let im=await getImage(h);zoom.innerHTML='<button onclick="zoom.close()">Close</button><div><img alt="Tap to zoom"></div>'
+ let photo=zoom.querySelector('img');photo.src=im.src;photo.onclick=e=>{let x=e.offsetX/photo.width,y=e.offsetY/photo.height;photo.classList.toggle('native');photo.parentNode.scrollTo(x*photo.width-innerWidth/2,y*photo.height-innerHeight/2)};zoom.showModal()
+}
+function viewer(){
+ let x=all[cur],tree=cur==='S06',inspect=mode==='inspect',list=state.order,i=list.indexOf(cur),v=inspect&&tree?x.versions[trial]:pick(cur),change=inspect&&tree&&trial!==state.take
+ app.innerHTML=`<section id=viewer><header><button class=clear onclick="back()">‹ All photos</button><b>${inspect?v.label:'Carousel'}</b><button id=ratio onclick="fit=!fit;render()">${fit?'4:5':'Full frame'}</button></header>
+ <div class=stage><div class="frame ${fit?'fit':''}" onclick="full('${v.h}')"><img alt="${x.name}" data-h="${v.h}"><span class=counter>${i<0?'Set aside':(i+1)+' / '+list.length}</span></div></div>
+ <div class=pager><button class=clear aria-label=Previous onclick="step(-1)" ${i<1?'disabled':''}>‹</button><div class=dots>${list.map((id,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div><button class=clear aria-label=Next onclick="step(1)" ${i>=list.length-1?'disabled':''}>›</button></div>
+ ${inspect&&x.focus?`<div class=strip>${showFlap({h:plan.real},'Real flap',-1)}${tree?x.versions.map((v,n)=>showFlap(v,(n?'Take C':'Original')+(state.take===n?' ✓':''),n)).join(''):showFlap(v,'This flap',-2)}</div>`:''}
+ <div class="row sub spread"><b>${x.name} · ${v.label}</b>${statusHtml()}</div>
+ <footer>${inspect?`<button class=clear onclick="notes(cur)">Notes</button>${i<0?'<button onclick="restore(6)">Restore</button>':`<button class=outline onclick="drop(${i})">Remove</button>`}${change?`<button class=main id=use onclick="state.take=trial;save();render()">Use ${trial?'take C':'original'}</button>`:`<button class=main onclick="preview()" ${list.length?'':'disabled'}>Preview 4:5</button>`}`:`<button class=outline onclick="openShot(${ids.indexOf(cur)})">Inspect photo</button><button class=main onclick="back()">Edit order</button>`}</footer></section>`
+ let sx,sy,stage=$('.stage');stage.ontouchstart=e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY};stage.ontouchend=e=>{let dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>38&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-sy)*1.2){e.preventDefault();step(dx<0?1:-1)}}
+}
+function render(){mode==='board'?board():viewer();paintStatus(status);load()}
+document.onkeydown=e=>{if(box.open||zoom.open||mode==='board')return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);if(e.key==='Escape')back()}
+window.addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(state&&!box.open)sync()})
+;(async()=>{
+ if(!/^[a-f0-9]{64}$/.test(hex)||!/^[a-f0-9]{40}$/.test(room))throw Error()
+ cipher=await crypto.subtle.importKey('raw',Uint8Array.from(hex.match(/../g),c=>parseInt(c,16)),'AES-GCM',false,['decrypt','encrypt'])
+ plan=JSON.parse(decode(await decrypt(from64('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'))))
+ all=Object.fromEntries(plan.items.map(x=>[x.id,x]));ids=Object.keys(all)
+ state=validate(JSON.parse(localStorage.getItem(key))||{order:[...ids],take:1,t:0,notes:{},confirmed:false})
+ trial=state.take;render();sync()
+})().catch(()=>app.innerHTML='<p class=notice>Open the complete private link from your Venture note.</p>')
+</script></html>
